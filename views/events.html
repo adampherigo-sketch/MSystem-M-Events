@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>M-Events Manager</title>
+    <link rel="stylesheet" href="../src/admin/event-manager.css" />
+  </head>
+  <body>
+    <main class="event-manager-page">
+      <header class="page-header">
+        <div>
+          <h1>Event Manager</h1>
+          <p>Maintain events, publishing status, and date availability.</p>
+        </div>
+
+        <div class="page-header-actions">
+          <div class="view-switcher" role="tablist" aria-label="Event manager view">
+            <button type="button" class="view-switcher-button is-active" data-view="list" role="tab" aria-selected="true">List</button>
+            <button type="button" class="view-switcher-button" data-view="calendar" role="tab" aria-selected="false">Calendar</button>
+          </div>
+          <button id="add-event" class="primary-action" type="button">+ Add Event</button>
+        </div>
+      </header>
+
+      <section id="stats-grid" class="stats-grid" aria-live="polite"></section>
+
+      <section class="toolbar" aria-label="Event filters and sorting">
+        <div id="filter-row" class="filter-row" role="tablist" aria-label="Event filters"></div>
+
+        <label class="sort-wrap">
+          <span>Sort</span>
+          <select id="sort-select" aria-label="Sort events"></select>
+        </label>
+      </section>
+
+      <section id="event-list-view" class="event-table-wrap">
+        <table class="event-table">
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Date</th>
+              <th>Status</th>
+              <th>Location</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="event-table-body"></tbody>
+        </table>
+      </section>
+
+      <section id="admin-calendar" class="admin-calendar-wrap" hidden aria-label="Administrative calendar"></section>
+    </main>
+
+    <div id="event-panel" hidden aria-live="polite"></div>
+
+    <script type="module" src="../src/admin/event-manager.js"></script>
+  </body>
+</html>

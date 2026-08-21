@@ -1,0 +1,28 @@
+function isLocalDevelopmentHost(hostname) {
+  return hostname === 'localhost' || hostname === '127.0.0.1';
+}
+
+function safeHttpUrl(value) {
+  if (!value) {
+    return null;
+  }
+
+  try {
+    const url = new URL(value, globalThis.location?.href || 'http://localhost/');
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      return null;
+    }
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+export function getDevelopmentRuntimeConfig() {
+  if (!globalThis.location || !isLocalDevelopmentHost(globalThis.location.hostname)) {
+    return { adminApi: null };
+  }
+
+  const adminApi = safeHttpUrl(new URLSearchParams(globalThis.location.search).get('admin-api'));
+  return { adminApi };
+}

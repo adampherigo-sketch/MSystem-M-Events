@@ -1,0 +1,8 @@
+{
+  "name": "m-events-development",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:api": "node server/dev-api.mjs"
+  }
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Async Event Validation</title>
+  <style>
+    body { max-width: 900px; margin: 0 auto; padding: 24px; font-family: system-ui, sans-serif; background: #f5f7fb; }
+    button { padding: 10px 14px; cursor: pointer; }
+    pre { white-space: pre-wrap; padding: 16px; background: #fff; border: 1px solid #dde3f1; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Async Event Validation</h1>
+  <p>Development harness for the asynchronous P2.0/P2.1 repository contract.</p>
+  <button id="run-tests" type="button">Run Tests</button>
+  <pre id="results" role="status"></pre>
+  <script type="module">
+    import { createEvent, deleteEvent, getEvents, updateEvent } from '../src/core/event-store.js';
+    import { getPublicEvents } from '../src/public/public-events.js';
+
+    const output = document.querySelector('#results');
+    const log = (message) => { output.textContent += `${message}\n`; };
+    const check = (label, condition) => log(`${condition ? 'PASS' : 'FAIL'}: ${label}`);
+
+    document.querySelector('#run-tests').addEventListener('click', async () => {
+      output.textContent = '';
+      const before = await getEvents();
+      const created = await createEvent({
+        title: 'Async Validation Event',
+        start: '2026-08-25T09:00',
+        end: '2026-08-25T10:00',
+        status: 'draft'
+      });
+      check('createEvent returns a successful result', created.ok);
+
+      const loaded = await getEvents();
+      check('created event is readable', loaded.some((event) => event.id === created.event?.id));
+      check('draft is excluded from public events', !(await getPublicEvents()).some((event) => event.id === created.event?.id));
+
+      const updated = await updateEvent(created.event.id, { status: 'published' });
+      check('updateEvent preserves the event ID', updated.event?.id === created.event.id);
+      check('published event is exposed publicly', (await getPublicEvents()).some((event) => event.id === created.event.id));
+
+      check('invalid event is rejected', !(await createEvent({ title: '', start: '' })).ok);
+      check('local data remains available', (await getEvents()).length >= before.length + 1);
+
+      check('deleteEvent removes the test event', await deleteEvent(created.event.id));
+      check('deleted event is absent', !(await getEvents()).some((event) => event.id === created.event.id));
+      log('Validation complete.');
+    });
+  </script>
+</body>
+</html>

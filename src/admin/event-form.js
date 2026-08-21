@@ -1,0 +1,362 @@
+export function populateEventForm(form, event = {}) {
+  const values = event || {};
+
+  form.elements.title.value = values.title || '';
+  form.elements.description.value = values.description || '';
+  form.elements.allDay.checked = Boolean(values.allDay);
+  form.elements.locationName.value = values.location?.name || '';
+  form.elements.locationAddress.value = values.location?.address || '';
+  form.elements.category.value = values.category || '';
+  form.elements.registrationUrl.value = values.registrationUrl || '';
+  form.elements.status.value = values.status || 'draft';
+
+  // Parse and populate date/time fields
+  if (values.start) {
+    const startDate = new Date(values.start);
+    const dateStr = startDate.toISOString().split('T')[0];
+    form.elements.startDate.value = dateStr;
+
+    if (!values.allDay) {
+      const hours = String(startDate.getHours()).padStart(2, '0');
+      const minutes = String(startDate.getMinutes()).padStart(2, '0');
+      form.elements.startTime.value = `${hours}:${minutes}`;
+    }
+  }
+
+  if (values.end) {
+    const endDate = new Date(values.end);
+    const dateStr = endDate.toISOString().split('T')[0];
+    form.elements.endDate.value = dateStr;
+
+    if (!values.allDay) {
+      const hours = String(endDate.getHours()).padStart(2, '0');
+      const minutes = String(endDate.getMinutes()).padStart(2, '0');
+      form.elements.endTime.value = `${hours}:${minutes}`;
+    }
+  }
+}
+
+export function readEventForm(form) {
+  const formData = new FormData(form);
+
+  const title = String(formData.get('title') || '').trim();
+  const startDate = String(formData.get('startDate') || '').trim();
+  const startTime = String(formData.get('startTime') || '').trim();
+  const endDate = String(formData.get('endDate') || '').trim();
+  const endTime = String(formData.get('endTime') || '').trim();
+  const allDay = formData.get('allDay') === 'on';
+  const category = String(formData.get('category') || '').trim();
+  const defaultCategory = form.querySelector('input[name="category"]')?.dataset.default || 'General';
+
+  // Keep all-day values date-only so the data model does not invent a time.
+  let start = '';
+  if (startDate) {
+    if (allDay) {
+      start = startDate;
+    } else {
+      start = startTime ? `${startDate}T${startTime}` : `${startDate}T00:00`;
+    }
+  }
+
+  let end = '';
+  if (endDate) {
+    if (allDay) {
+      end = endDate;
+    } else {
+      end = endTime ? `${endDate}T${endTime}` : `${endDate}T23:59`;
+    }
+  }
+
+  return {
+    title,
+    description: String(formData.get('description') || '').trim(),
+    start,
+    end,
+    allDay,
+    location: {
+      name: String(formData.get('locationName') || '').trim(),
+      address: String(formData.get('locationAddress') || '').trim()
+    },
+    category: category || defaultCategory,
+    registrationUrl: String(formData.get('registrationUrl') || '').trim(),
+    status: String(formData.get('status') || 'draft')
+  };
+}
+
+export function createEventForm({ event = null, initialStartDate = '', onSubmit, onCancel } = {}) {
+  const form = document.createElement('form');
+  form.className = 'event-form';
+  form.dataset.mode = event ? 'edit' : 'add';
+  form.dataset.unsavedChanges = 'false';
+  
+  const defaultCategory = 'General';
+  
+  form.innerHTML = `
+    <div class="form-grid">
+      <label class="full-width">
+        <span>Title *</span>
+        <input name="title" type="text" required placeholder="Event title" />
+        <span class="form-error" data-field="title" hidden></span>
+      </label>
+
+      <label>
+        <span>Status</span>
+        <select name="status">
+          <option value="draft">Draft</option>
+          <option value="published">Published</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="archived">Archived</option>
+        </select>
+      </label>
+
+      <label class="checkbox-row full-width">
+        <input name="allDay" type="checkbox" />
+        <span>All-day event</span>
+      </label>
+
+      <label class="full-width">
+        <span>Description</span>
+        <textarea name="description" rows="4" placeholder="Event details..."></textarea>
+      </label>
+
+      <fieldset class="date-time-fieldset">
+        <legend>Start Date & Time</legend>
+        <label>
+          <span>Start Date *</span>
+          <input name="startDate" type="date" required data-type="date" />
+          <span class="form-error" data-field="startDate" hidden></span>
+        </label>
+        <label class="start-time-control">
+          <span>Start Time</span>
+          <input name="startTime" type="time" data-type="time" />
+        </label>
+      </fieldset>
+
+      <fieldset class="date-time-fieldset">
+        <legend>End Date & Time</legend>
+        <label>
+          <span>End Date</span>
+          <input name="endDate" type="date" data-type="date" />
+          <span class="form-error" data-field="endDate" hidden></span>
+        </label>
+        <label class="end-time-control">
+          <span>End Time</span>
+          <input name="endTime" type="time" data-type="time" />
+          <span class="form-error" data-field="endTime" hidden></span>
+        </label>
+      </fieldset>
+
+      <label>
+        <span>Location</span>
+        <input name="locationName" type="text" placeholder="Event venue" />
+      </label>
+
+      <label>
+        <span>Address</span>
+        <input name="locationAddress" type="text" placeholder="Full address" />
+      </label>
+
+      <label>
+        <span>Category</span>
+        <input name="category" type="text" list="event-category-options" placeholder="Default: General" data-default="${defaultCategory}" />
+        <datalist id="event-category-options">
+          <option value="General"></option>
+          <option value="Conference"></option>
+          <option value="Workshop"></option>
+          <option value="Meeting"></option>
+          <option value="Social"></option>
+          <option value="Other"></option>
+        </datalist>
+        <small>Leave blank for default (${defaultCategory})</small>
+      </label>
+
+      <label class="full-width">
+        <span>Registration URL</span>
+        <input name="registrationUrl" type="url" placeholder="https://..." />
+        <span class="form-error" data-field="registrationUrl" hidden></span>
+      </label>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="secondary-action" data-action="cancel">Cancel</button>
+      ${event ? `<button type="button" class="danger-action" data-action="cancel-event" title="Mark as cancelled">Cancel Event</button>` : ''}
+      ${event?.status === 'published' ? `<button type="button" class="secondary-action" data-action="archive" title="Move to archived">Archive</button>` : ''}
+      ${event?.status === 'cancelled' || event?.status === 'archived' ? `<button type="button" class="secondary-action" data-action="restore" title="Restore to draft">Restore</button>` : ''}
+      <button type="submit" class="primary-action">Save Event</button>
+    </div>
+  `;
+
+  // Populate with event data if editing
+  if (event) {
+    populateEventForm(form, event);
+  } else if (initialStartDate) {
+    form.elements.startDate.value = initialStartDate;
+  }
+
+  // Handle time control visibility based on all-day checkbox
+  const allDayCheckbox = form.querySelector('input[name="allDay"]');
+  const startTimeControl = form.querySelector('.start-time-control');
+  const endTimeControl = form.querySelector('.end-time-control');
+
+  function updateTimeControlsVisibility() {
+    const isAllDay = allDayCheckbox.checked;
+    startTimeControl.style.display = isAllDay ? 'none' : 'block';
+    endTimeControl.style.display = isAllDay ? 'none' : 'block';
+    
+    if (isAllDay) {
+      form.querySelector('input[name="startTime"]').value = '';
+      form.querySelector('input[name="endTime"]').value = '';
+    }
+  }
+
+  allDayCheckbox.addEventListener('change', updateTimeControlsVisibility);
+  updateTimeControlsVisibility();
+
+  // Form change tracking for unsaved changes warning
+  form.addEventListener('change', () => {
+    form.dataset.unsavedChanges = 'true';
+  });
+
+  form.addEventListener('input', () => {
+    form.dataset.unsavedChanges = 'true';
+  });
+
+  // Validation function
+  function validateForm() {
+    const errors = {};
+    const title = form.querySelector('input[name="title"]').value.trim();
+    const startDate = form.querySelector('input[name="startDate"]').value;
+    const endDate = form.querySelector('input[name="endDate"]').value;
+    const registrationUrl = form.querySelector('input[name="registrationUrl"]').value.trim();
+
+    // Clear previous errors
+    form.querySelectorAll('.form-error').forEach(el => el.hidden = true);
+
+    if (!title) {
+      errors.title = 'Event title is required';
+    }
+
+    if (!startDate) {
+      errors.startDate = 'Start date is required';
+    }
+
+    if (endDate && startDate) {
+      const start = new Date(startDate + ' 00:00');
+      const end = new Date(endDate + ' 23:59');
+      
+      if (end < start) {
+        errors.endDate = 'End date cannot be before start date';
+      }
+
+      // Same-day time validation
+      if (startDate === endDate) {
+        const startTime = form.querySelector('input[name="startTime"]').value;
+        const endTime = form.querySelector('input[name="endTime"]').value;
+
+        if (startTime && endTime && endTime <= startTime) {
+          errors.endTime = 'End time must be after start time on same day';
+        }
+      }
+    }
+
+    if (registrationUrl && !registrationUrl.match(/^https?:\/\/.+/)) {
+      errors.registrationUrl = 'URL must start with http:// or https://';
+    }
+
+    // Display errors
+    Object.entries(errors).forEach(([field, message]) => {
+      const errorEl = form.querySelector(`[data-field="${field}"]`);
+      if (errorEl) {
+        errorEl.textContent = message;
+        errorEl.hidden = false;
+      }
+    });
+
+    return Object.keys(errors).length === 0;
+  }
+
+  // Form submission
+  form.addEventListener('submit', async (eventObject) => {
+    eventObject.preventDefault();
+
+    if (form.dataset.busy === 'true') {
+      return;
+    }
+
+    if (!validateForm()) {
+      return;
+    }
+
+    if (typeof onSubmit === 'function') {
+      const payload = readEventForm(form);
+      form.dataset.unsavedChanges = 'false';
+      form.dataset.busy = 'true';
+      form.querySelectorAll('button').forEach((button) => {
+        button.disabled = true;
+      });
+
+      try {
+        await onSubmit(payload);
+      } finally {
+        form.dataset.busy = 'false';
+        form.querySelectorAll('button').forEach((button) => {
+          button.disabled = false;
+        });
+      }
+    }
+  });
+
+  // Cancel button
+  form.querySelector('[data-action="cancel"]').addEventListener('click', (e) => {
+    e.preventDefault();
+
+    if (form.dataset.unsavedChanges === 'true') {
+      const confirmed = window.confirm('You have unsaved changes. Are you sure you want to discard them?');
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    if (typeof onCancel === 'function') {
+      onCancel();
+    }
+  });
+
+  // Cancel Event button (change to cancelled status)
+  const cancelEventBtn = form.querySelector('[data-action="cancel-event"]');
+  if (cancelEventBtn) {
+    cancelEventBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const confirmed = window.confirm('Mark this event as cancelled?');
+      if (confirmed) {
+        form.querySelector('select[name="status"]').value = 'cancelled';
+        form.dispatchEvent(new Event('submit'));
+      }
+    });
+  }
+
+  // Archive button
+  const archiveBtn = form.querySelector('[data-action="archive"]');
+  if (archiveBtn) {
+    archiveBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const confirmed = window.confirm('Archive this event?');
+      if (confirmed) {
+        form.querySelector('select[name="status"]').value = 'archived';
+        form.dispatchEvent(new Event('submit'));
+      }
+    });
+  }
+
+  // Restore button
+  const restoreBtn = form.querySelector('[data-action="restore"]');
+  if (restoreBtn) {
+    restoreBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      form.querySelector('select[name="status"]').value = 'draft';
+      form.dispatchEvent(new Event('submit'));
+    });
+  }
+
+  return form;
+}
