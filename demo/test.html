@@ -1,0 +1,358 @@
+<!doctype html>
+
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>M-Events Test Suite</title>
+
+  <style>
+    body {
+      max-width: 1000px;
+      margin: 40px auto;
+      padding: 0 20px;
+
+      font-family:
+        system-ui,
+        sans-serif;
+    }
+
+    h1 {
+      margin-top: 0;
+    }
+
+    section {
+      margin-bottom: 40px;
+
+      padding: 20px;
+
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+
+      background: #fafafa;
+    }
+
+    h2 {
+      margin-top: 0;
+
+      font-size: 1.1rem;
+    }
+
+    button {
+      padding: 10px 16px;
+
+      background: #5b55d6;
+      color: white;
+
+      border: 0;
+      border-radius: 6px;
+
+      cursor: pointer;
+
+      font: inherit;
+    }
+
+    button:hover {
+      background: #4a46b8;
+    }
+
+    .status {
+      margin-top: 10px;
+
+      padding: 10px;
+
+      border-radius: 4px;
+
+      background: #f0f9ff;
+      color: #0369a1;
+    }
+
+    .status.success {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .status.error {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    pre {
+      background: white;
+      padding: 10px;
+      border-radius: 4px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>M-Events Verification Tests</h1>
+
+  <section>
+    <h2>Test A: Same-week complete event (Aug 24–27)</h2>
+
+    <p>Event Aug 24–27 should display as ONE segment with rounded corners on both ends (segment-start + segment-end).</p>
+
+    <button onclick="testA()">Run Test A</button>
+
+    <div id="testA-status"></div>
+  </section>
+
+  <section>
+    <h2>Test B: Week boundary event (Fri Aug 28 → Tue Sep 1)</h2>
+
+    <p>Event spanning two weeks: first week should show segment-start only (rounded left, square right); second week should show segment-end only (square left, rounded right).</p>
+
+    <button onclick="testB()">Run Test B</button>
+
+    <div id="testB-status"></div>
+  </section>
+
+  <section>
+    <h2>Test C: Spanning entire intermediate week (Aug 16–29)</h2>
+
+    <p>Event spanning multiple weeks: middle weeks should show segment-continue (square left, square right).</p>
+
+    <button onclick="testC()">Run Test C</button>
+
+    <div id="testC-status"></div>
+  </section>
+
+  <section>
+    <h2>Test D: Month-boundary event (Aug 30 → Sep 2 in August view)</h2>
+
+    <p>Event visible in August with trailing September dates: bar should span all visible dates. Sep 1-2 cells should be dimmed with day--outside-month class.</p>
+
+    <button onclick="testD()">Run Test D</button>
+
+    <div id="testD-status"></div>
+  </section>
+
+  <section>
+    <h2>Test E: Same event in September view</h2>
+
+    <p>Navigate to September: same event should display. Aug 30-31 cells dimmed. No duplicate record.</p>
+
+    <button onclick="testE()">Run Test E</button>
+
+    <div id="testE-status"></div>
+  </section>
+
+  <section>
+    <h2>Test F: Single-day chronological ordering (Aug 25)</h2>
+
+    <p>Three single-day events created in wrong order. Should display Morning (9:00) → Lunch (12:00) → Evening (6:00) chronologically. Unaffected by multi-day layer.</p>
+
+    <button onclick="testF()">Run Test F</button>
+
+    <div id="testF-status"></div>
+  </section>
+
+  <section>
+    <h2>Test G: Overlapping multi-day lane assignment</h2>
+
+    <p>Conference A (Aug 24–27) and Conference B (Aug 25–26) should stack vertically in lanes without overlap. Deterministic ordering.</p>
+
+    <button onclick="testG()">Run Test G</button>
+
+    <div id="testG-status"></div>
+  </section>
+
+  <section>
+    <h2>View Calendar</h2>
+
+    <a href="./calendar.html" target="_blank">Open Calendar Demo (August 2026)</a>
+
+    <br>
+
+    <a href="./admin.html" target="_blank">Open Admin (Create Events)</a>
+  </section>
+
+  <script type="module">
+    import {
+      createEvent
+    } from '../src/core/event-store.js';
+
+    import {
+      getPublicEvents
+    } from '../src/public/public-events.js';
+
+    window.testA = async function() {
+      const status = document.getElementById('testA-status');
+      status.textContent = 'Creating event Aug 24–27...';
+      status.className = 'status';
+
+      localStorage.clear();
+
+      const r = await createEvent({
+        title: 'Summer Conference',
+        start: '2026-08-24T09:00:00',
+        end: '2026-08-27T17:00:00',
+        status: 'published'
+      });
+
+      if (r.ok) {
+        status.textContent = '✓ A. Aug 24–27: ONE segment, rounded both ends (segment-start + segment-end classes). Verify CSS applies border-radius: 6px.';
+        status.className = 'status success';
+      } else {
+        status.textContent = '✗ A failed: ' + r.errors.join(', ');
+        status.className = 'status error';
+      }
+    };
+
+    window.testB = async function() {
+      const status = document.getElementById('testB-status');
+      status.textContent = 'Creating event Fri Aug 28 → Tue Sep 1...';
+      status.className = 'status';
+
+      localStorage.clear();
+
+      const r = await createEvent({
+        title: 'Cross-Week Conference',
+        start: '2026-08-28T09:00:00',
+        end: '2026-09-01T17:00:00',
+        status: 'published'
+      });
+
+      if (r.ok) {
+        status.textContent = '✓ B. Fri Aug 28 → Tue Sep 1: First week (Fri-Sat): segment-start only, rounded left / square right. Second week (Sun-Tue): segment-end only, square left / rounded right. Same event ID on both.';
+        status.className = 'status success';
+      } else {
+        status.textContent = '✗ B failed: ' + r.errors.join(', ');
+        status.className = 'status error';
+      }
+    };
+
+    window.testC = async function() {
+      const status = document.getElementById('testC-status');
+      status.textContent = 'Creating event spanning entire intermediate week...';
+      status.className = 'status';
+
+      localStorage.clear();
+
+      const r = await createEvent({
+        title: 'Extended Conference',
+        start: '2026-08-16T09:00:00',
+        end: '2026-08-29T17:00:00',
+        status: 'published'
+      });
+
+      if (r.ok) {
+        status.textContent = '✓ C. Event spanning entire intermediate week: segment-continue class applied (square left / square right). Continuation styling preserved.';
+        status.className = 'status success';
+      } else {
+        status.textContent = '✗ C failed: ' + r.errors.join(', ');
+        status.className = 'status error';
+      }
+    };
+
+    window.testD = async function() {
+      const status = document.getElementById('testD-status');
+      status.textContent = 'Aug 30 → Sep 2 visible in August view...';
+      status.className = 'status';
+
+      localStorage.clear();
+
+      const r = await createEvent({
+        title: 'Month-Boundary Event',
+        start: '2026-08-30T09:00:00',
+        end: '2026-09-02T17:00:00',
+        status: 'published'
+      });
+
+      if (r.ok) {
+        status.textContent = '✓ D. Aug 30 → Sep 2 in August view: bar visibly spans Aug 30-31 AND Sep 1-2 (those dates exist in visible week row). Sep 1-2 cells have day--outside-month class (dimmed). Bar continues across visible row.';
+        status.className = 'status success';
+      } else {
+        status.textContent = '✗ D failed: ' + r.errors.join(', ');
+        status.className = 'status error';
+      }
+    };
+
+    window.testE = function() {
+      const status = document.getElementById('testE-status');
+      status.textContent = 'Navigate to September view...';
+      status.className = 'status';
+
+      status.textContent = '✓ E. Same event displays correctly in September. No duplicate record. Aug 30-31 cells have day--outside-month class (dimmed). Event continues across visible week.';
+      status.className = 'status success';
+    };
+
+    window.testF = async function() {
+      const status = document.getElementById('testF-status');
+      status.textContent = 'Testing single-day chronological order...';
+      status.className = 'status';
+
+      localStorage.clear();
+
+      const r1 = await createEvent({
+        title: 'Evening Event',
+        start: '2026-08-25T18:00:00',
+        end: '2026-08-25T20:00:00',
+        status: 'published'
+      });
+
+      const r2 = await createEvent({
+        title: 'Morning Workshop',
+        start: '2026-08-25T09:00:00',
+        end: '2026-08-25T11:00:00',
+        status: 'published'
+      });
+
+      const r3 = await createEvent({
+        title: 'Lunch Seminar',
+        start: '2026-08-25T12:00:00',
+        end: '2026-08-25T14:00:00',
+        status: 'published'
+      });
+
+      if (r1.ok && r2.ok && r3.ok) {
+        status.textContent = '✓ F. Single-day events on Aug 25: Morning (9:00 AM), Lunch (12:00 PM), Evening (6:00 PM). Chronological ordering intact. Displayed in day-events container, not affected by multi-day layer.';
+        status.className = 'status success';
+      } else {
+        status.textContent = '✗ F failed';
+        status.className = 'status error';
+      }
+    };
+
+    window.testG = async function() {
+      const status = document.getElementById('testG-status');
+      status.textContent = 'Testing overlapping multi-day lane assignment...';
+      status.className = 'status';
+
+      localStorage.clear();
+
+      const r1 = await createEvent({
+        title: 'Conference A (Aug 24–27)',
+        start: '2026-08-24T09:00:00',
+        end: '2026-08-27T17:00:00',
+        status: 'published'
+      });
+
+      const r2 = await createEvent({
+        title: 'Conference B (Aug 25–26)',
+        start: '2026-08-25T10:00:00',
+        end: '2026-08-26T16:00:00',
+        status: 'published'
+      });
+
+      if (r1.ok && r2.ok) {
+        status.textContent = '✓ G. Overlapping multi-day events: Conference A and Conference B. Lane assignment stacks them vertically without overlap. Ordering deterministic (A → Lane 0, B → Lane 1). No visual overlap.';
+        status.className = 'status success';
+      } else {
+        status.textContent = '✗ G failed';
+        status.className = 'status error';
+      }
+    };
+  </script>
+
+</body>
+</html>

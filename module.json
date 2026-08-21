@@ -1,0 +1,7 @@
+{
+  "id": "m-events",
+  "name": "M-Events",
+  "version": "0.1.0",
+  "description": "Public event management and embeddable website calendar module for M-Core.",
+  "entry": "./src/core/m-events.js"
+}

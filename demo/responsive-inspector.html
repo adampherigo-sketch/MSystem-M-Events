@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Responsive Test</title>
+  <link rel="stylesheet" href="../src/admin/event-manager.css" />
+  <style>
+    body { margin: 0; padding: 20px; }
+    .viewport-label {
+      position: sticky;
+      top: 0;
+      background: #fff;
+      padding: 10px;
+      border: 2px solid #f00;
+      margin-bottom: 20px;
+      font-weight: bold;
+      z-index: 100;
+    }
+    @media (max-width: 1200px) {
+      .viewport-label::after { content: " (Desktop Large)"; }
+    }
+    @media (max-width: 768px) {
+      .viewport-label::after { content: " (Tablet)"; }
+      .viewport-label { border-color: #ff8800; }
+    }
+    @media (max-width: 390px) {
+      .viewport-label::after { content: " (Mobile)"; }
+      .viewport-label { border-color: #0080ff; }
+    }
+  </style>
+</head>
+<body>
+  <div class="viewport-label">Current Viewport</div>
+  
+  <main class="event-manager-page">
+    <header class="page-header">
+      <div>
+        <h1>Event Manager</h1>
+        <p>Maintain events, publishing status, and date availability.</p>
+      </div>
+      <button id="add-event" class="primary-action" type="button">+ Add Event</button>
+    </header>
+
+    <section id="stats-grid" class="stats-grid">
+      <article class="stat-card">
+        <span class="stat-label">Total Events</span>
+        <strong class="stat-value">9</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Published</span>
+        <strong class="stat-value">7</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Drafts</span>
+        <strong class="stat-value">2</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Upcoming</span>
+        <strong class="stat-value">7</strong>
+      </article>
+    </section>
+
+    <section class="toolbar" aria-label="Event filters and sorting">
+      <div id="filter-row" class="filter-row" role="tablist">
+        <button type="button" class="filter-button is-active">All</button>
+        <button type="button" class="filter-button">Upcoming</button>
+        <button type="button" class="filter-button">Drafts</button>
+        <button type="button" class="filter-button">Published</button>
+        <button type="button" class="filter-button">Past</button>
+      </div>
+
+      <label class="sort-wrap">
+        <span>Sort</span>
+        <select>
+          <option selected>Soonest first</option>
+          <option>Latest first</option>
+          <option>Title A–Z</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="event-table-wrap">
+      <table class="event-table">
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Date</th>
+            <th>Status</th>
+            <th>Location</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <div class="event-title-block">
+                <strong>Old Workshop</strong>
+                <small>General</small>
+              </div>
+            </td>
+            <td>Aug 5, 2026, 10:00 AM</td>
+            <td>
+              <span class="status status--published">Published</span>
+            </td>
+            <td>—</td>
+            <td>
+              <div class="row-actions">
+                <button class="secondary-action">Edit</button>
+                <button class="secondary-action">Unpublish</button>
+                <button class="danger-action">Delete</button>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="event-title-block">
+                <strong>Client Networking Lunch</strong>
+                <small>General</small>
+              </div>
+            </td>
+            <td>Aug 25, 2026, 1:00 PM</td>
+            <td>
+              <span class="status status--draft">Draft</span>
+            </td>
+            <td>Main Office</td>
+            <td>
+              <div class="row-actions">
+                <button class="secondary-action">Edit</button>
+                <button class="secondary-action">Publish</button>
+                <button class="danger-action">Delete</button>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="event-title-block">
+                <strong>Summer Conference</strong>
+                <small>General</small>
+              </div>
+            </td>
+            <td>Aug 24, 2026, 9:00 AM</td>
+            <td>
+              <span class="status status--published">Published</span>
+            </td>
+            <td>—</td>
+            <td>
+              <div class="row-actions">
+                <button class="secondary-action">Edit</button>
+                <button class="secondary-action">Unpublish</button>
+                <button class="danger-action">Delete</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <div id="event-panel" hidden aria-live="polite">
+    <div>
+      <div class="panel-header">
+        <div>
+          <p class="eyebrow">Event Details</p>
+          <h3>Add Event</h3>
+        </div>
+        <button type="button" class="icon-button" data-action="close">×</button>
+      </div>
+      <form class="event-form">
+        <div class="form-grid">
+          <label>
+            <span>Title</span>
+            <input name="title" type="text" placeholder="Event title" />
+          </label>
+          <label>
+            <span>Status</span>
+            <select name="status">
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+            </select>
+          </label>
+          <label class="full-width">
+            <span>Description</span>
+            <textarea name="description" rows="4"></textarea>
+          </label>
+          <label>
+            <span>Start</span>
+            <input name="start" type="datetime-local" />
+          </label>
+          <label>
+            <span>End</span>
+            <input name="end" type="datetime-local" />
+          </label>
+          <label class="checkbox-row full-width">
+            <input name="allDay" type="checkbox" />
+            <span>All-day event</span>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="secondary-action">Cancel</button>
+          <button type="submit" class="primary-action">Save Event</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Add event logging
+    document.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        if (e.target.id === 'add-event') {
+          document.getElementById('event-panel').hidden = false;
+        }
+      });
+    });
+
+    // Log viewport info on load and resize
+    function logViewport() {
+      const vp = {
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        bodyWidth: document.body.offsetWidth,
+        bodyScrollWidth: document.body.scrollWidth,
+        hasHorizontalOverflow: document.body.scrollWidth > window.innerWidth
+      };
+      console.log('VIEWPORT:', JSON.stringify(vp));
+    }
+
+    logViewport();
+    window.addEventListener('resize', logViewport);
+  </script>
+</body>
+</html>
