@@ -51,6 +51,7 @@ export class HttpEventProvider {
     try {
       const response = await this.fetchImpl(new URL(path, this.baseUrl), {
         ...options,
+        credentials: 'include',
         headers: {
           Accept: 'application/json',
           ...this.headers,

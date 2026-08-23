@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dark Events Calendar</title>
+  <style>
+    :root { color: #f2f2f2; background: #101010; font-family: system-ui, sans-serif; }
+    body { margin: 0; }
+    .dark-shell { max-width: 1000px; margin: 0 auto; padding: 48px 20px 72px; }
+    m-events-calendar { --m-events-font: system-ui, sans-serif; --m-events-background: #181818; --m-events-surface: #222222; --m-events-text: #f2f2f2; --m-events-text-muted: #b6b6b6; --m-events-border: #393939; --m-events-primary: #d4a6ff; --m-events-primary-text: #191919; --m-events-hover-background: #34303a; --m-events-event-background: #2c2435; --m-events-event-text: #f2f2f2; --m-events-radius: 8px; }
+  </style>
+</head>
+<body>
+  <main class="dark-shell">
+    <h1>Night School</h1>
+    <p>After-hours programs and public conversations.</p>
+    <m-events-calendar theme="custom"></m-events-calendar>
+  </main>
+  <script type="module" src="../src/embed/m-events-calendar.js"></script>
+</body>
+</html>

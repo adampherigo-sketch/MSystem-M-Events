@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Northstar Consulting Group</title>
+  <style>
+    :root {
+      --navy: #182737;
+      --navy-soft: #33485c;
+      --gold: #8a6239;
+      --paper: #f6f2eb;
+      --line: #ded5ca;
+      --white: #fffdf9;
+      color: var(--navy);
+      background: var(--paper);
+      font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: inherit; }
+
+    .site-header {
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 253, 249, 0.94);
+    }
+
+    .site-header-inner,
+    .section-inner,
+    .site-footer-inner {
+      width: min(1120px, calc(100% - 48px));
+      margin: 0 auto;
+    }
+
+    .site-header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      min-height: 76px;
+    }
+
+    .brand {
+      color: var(--navy);
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    nav { display: flex; gap: 22px; color: var(--navy-soft); font-size: 0.9rem; }
+    nav a { text-decoration: none; }
+    nav a:hover { color: var(--gold); }
+
+    .hero {
+      padding: 96px 0 104px;
+      background: var(--navy);
+      color: var(--white);
+    }
+
+    .hero .section-inner { max-width: 1120px; }
+    .eyebrow { margin: 0 0 16px; color: #d4b18a; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; }
+    h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; line-height: 1.1; }
+    h1 { max-width: 720px; margin: 0; font-size: clamp(2.8rem, 7vw, 5.8rem); }
+    .hero p { max-width: 570px; margin: 24px 0 0; color: #d9e1e7; font-size: 1.12rem; }
+
+    .intro { padding: 76px 0 30px; background: var(--white); }
+    .intro-grid { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 64px; align-items: start; }
+    h2 { margin: 0; font-size: clamp(2rem, 4vw, 3.4rem); }
+    .intro p { margin: 0; max-width: 600px; color: var(--navy-soft); font-size: 1.05rem; }
+
+    .events-section { padding: 72px 0 96px; }
+    .events-heading { display: flex; align-items: end; justify-content: space-between; gap: 32px; margin-bottom: 28px; }
+    .events-heading p { max-width: 420px; margin: 0; color: var(--navy-soft); }
+    .calendar-frame { padding: 24px; border: 1px solid var(--line); background: var(--white); }
+
+    m-events-calendar {
+      display: block;
+      width: 100%;
+      --m-events-font: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+      --m-events-primary: var(--gold);
+      --m-events-primary-text: #ffffff;
+      --m-events-background: var(--white);
+      --m-events-surface: #f7f3ed;
+      --m-events-text: var(--navy);
+      --m-events-text-muted: #697682;
+      --m-events-border: var(--line);
+      --m-events-radius: 6px;
+      --m-events-button-radius: 4px;
+      --m-events-event-radius: 4px;
+      --m-events-event-background: #f4eadf;
+      --m-events-event-text: var(--navy);
+      --m-events-hover-background: #ead9c8;
+    }
+
+    .site-footer { padding: 32px 0; background: var(--navy); color: #d9e1e7; }
+    .site-footer-inner { display: flex; justify-content: space-between; gap: 24px; font-size: 0.85rem; }
+
+    @media (max-width: 720px) {
+      .site-header-inner, .section-inner, .site-footer-inner { width: min(100% - 32px, 1120px); }
+      .site-header-inner { align-items: flex-start; flex-direction: column; justify-content: center; padding: 16px 0; }
+      nav { gap: 14px; flex-wrap: wrap; }
+      .hero { padding: 64px 0 72px; }
+      .intro-grid { grid-template-columns: 1fr; gap: 24px; }
+      .events-heading, .site-footer-inner { align-items: flex-start; flex-direction: column; }
+      .calendar-frame { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="#top">Northstar Consulting Group</a>
+      <nav aria-label="Main navigation">
+        <a href="#approach">Approach</a>
+        <a href="#events">Events</a>
+        <a href="#contact">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="section-inner">
+        <p class="eyebrow">Strategy for the next chapter</p>
+        <h1>Clear direction for ambitious businesses.</h1>
+        <p>Northstar helps growing teams make thoughtful decisions, build durable systems, and turn complexity into forward motion.</p>
+      </div>
+    </section>
+
+    <section id="approach" class="intro">
+      <div class="section-inner intro-grid">
+        <h2>Practical thinking. Lasting progress.</h2>
+        <p>We bring experienced perspective and a calm operating rhythm to moments that matter: a new market, a changing team, or a business ready to grow on purpose.</p>
+      </div>
+    </section>
+
+    <section id="events" class="events-section">
+      <div class="section-inner">
+        <div class="events-heading">
+          <div>
+            <p class="eyebrow">Northstar gatherings</p>
+            <h2>Events</h2>
+          </div>
+          <p>Join practical conversations with founders, operators, and leaders building what comes next.</p>
+        </div>
+        <div class="calendar-frame">
+          <m-events-calendar
+            theme="inherit"
+            feed-url="http://127.0.0.1:8787/api/public/events">
+          </m-events-calendar>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="contact" class="site-footer">
+    <div class="site-footer-inner">
+      <span>Northstar Consulting Group</span>
+      <span>Independent strategy and operations advisory</span>
+    </div>
+  </footer>
+
+  <script type="module" src="../src/embed/m-events-calendar.js"></script>
+</body>
+</html>

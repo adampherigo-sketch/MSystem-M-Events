@@ -1,78 +1,33 @@
-import { normalizeEvent, validateEvent } from '../src/core/event-model.js';
+import { randomUUID } from 'node:crypto';
+import { ValidationError, NotFoundError } from './errors.mjs';
+import { isAuthPath, requireAuthentication, validateMutationOrigin } from './auth/auth-middleware.mjs';
 
-const BODY_LIMIT = 64 * 1024;
-const ADMIN_ORIGINS = new Set([
-  'http://localhost:8080',
-  'http://127.0.0.1:8080',
-  'http://localhost:8081',
-  'http://127.0.0.1:8081'
-]);
-
-function jsonHeaders(extra = {}) {
-  return {
-    'Content-Type': 'application/json; charset=utf-8',
-    ...extra
-  };
-}
-
-function publicEvent(event) {
-  return {
-    id: event.id,
-    title: event.title,
-    description: event.description,
-    start: event.start,
-    end: event.end,
-    allDay: event.allDay,
-    location: event.location,
-    category: event.category,
-    registrationUrl: event.registrationUrl
-  };
-}
-
-function response(status, payload, headers = {}) {
+function response(status, payload, requestId, headers = {}) {
   return {
     status,
-    headers: jsonHeaders(headers),
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Request-Id': requestId,
+      ...headers
+    },
     body: JSON.stringify(payload)
   };
 }
 
-async function parseJsonBody(request) {
-  const contentType = request.headers['content-type'] || '';
-  if (!contentType.toLowerCase().startsWith('application/json')) {
-    return { error: response(415, { error: 'Content-Type must be application/json.' }) };
-  }
-
-  const chunks = [];
-  let size = 0;
-
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > BODY_LIMIT) {
-      return { error: response(413, { error: 'Request body is too large.' }) };
-    }
-    chunks.push(chunk);
-  }
-
-  try {
-    return { value: JSON.parse(Buffer.concat(chunks).toString('utf8')) };
-  } catch {
-    return { error: response(400, { error: 'Request body must be valid JSON.' }) };
-  }
+function errorResponse(status, code, message, requestId, headers = {}, details = undefined) {
+  const error = { code, message };
+  if (details?.length) error.details = details;
+  return response(status, { error }, requestId, headers);
 }
 
-function corsHeaders(path, origin) {
-  if (path === '/api/public/events') {
-    return { 'Access-Control-Allow-Origin': '*' };
-  }
-
-  if (origin && ADMIN_ORIGINS.has(origin)) {
-    return {
-      'Access-Control-Allow-Origin': origin,
-      Vary: 'Origin'
-    };
-  }
-
+function corsHeaders(path, origin, adminOrigins) {
+  if (path === '/api/public/events' || publicTenantPath(path)) return { 'Access-Control-Allow-Origin': '*' };
+  if (origin && adminOrigins.has(origin)) return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Credentials': 'true',
+    Vary: 'Origin'
+  };
   return {};
 }
 
@@ -80,111 +35,151 @@ function isAdminPath(path) {
   return path === '/api/events' || path.startsWith('/api/events/');
 }
 
-export function createApiRouter({ store }) {
-  return async function route(request) {
+function publicTenantPath(path) {
+  return path.match(/^\/api\/public\/([a-z0-9]+(?:-[a-z0-9]+)*)\/events$/);
+}
+
+function publicHeaders(path) {
+  return path === '/api/public/events'
+    ? { 'Cache-Control': 'no-store' }
+    : { 'Cache-Control': 'no-store' };
+}
+
+async function parseJsonBody(request, limit, requestId, cors) {
+  const contentType = request.headers['content-type'] || '';
+  if (!contentType.toLowerCase().startsWith('application/json')) {
+    return { error: errorResponse(415, 'UNSUPPORTED_CONTENT_TYPE', 'Content-Type must be application/json.', requestId, cors) };
+  }
+
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > limit) {
+      return { error: errorResponse(413, 'REQUEST_BODY_TOO_LARGE', 'Request body is too large.', requestId, cors) };
+    }
+    chunks.push(chunk);
+  }
+
+  try {
+    return { value: JSON.parse(Buffer.concat(chunks).toString('utf8')) };
+  } catch {
+    return { error: errorResponse(400, 'INVALID_JSON', 'Request body must be valid JSON.', requestId, cors) };
+  }
+}
+
+function mapError(error, requestId, cors) {
+  if (error.code === 'AUTH_REQUIRED') return errorResponse(401, 'AUTH_REQUIRED', 'Authentication required.', requestId, cors);
+  if (error.code === 'ORIGIN_NOT_ALLOWED') return errorResponse(403, 'ORIGIN_NOT_ALLOWED', 'Origin is not allowed.', requestId, cors);
+  if (error.message === 'LOGIN_FAILED' || error.message === 'LOGIN_THROTTLED') return errorResponse(401, 'AUTH_FAILED', 'Unable to sign in.', requestId, cors);
+  if (error instanceof ValidationError) return errorResponse(400, error.code, error.message, requestId, cors, error.details);
+  if (error instanceof NotFoundError) return errorResponse(404, error.code, error.message, requestId, cors);
+  return errorResponse(500, 'SERVER_ERROR', 'Development API error.', requestId, cors);
+}
+
+export function createApiRouter({ service, bodyLimit, adminOrigins, authService, tenantRepository = null }) {
+  return async function route(request, requestId = randomUUID()) {
     const url = new URL(request.url, 'http://127.0.0.1');
     const path = url.pathname;
-    const origin = request.headers.origin;
-    const cors = corsHeaders(path, origin);
+    const cors = corsHeaders(path, request.headers.origin, adminOrigins);
+    const cache = publicHeaders(path);
 
-    if (request.method === 'OPTIONS' && (isAdminPath(path) || path === '/api/public/events')) {
-      const allowOrigin = cors['Access-Control-Allow-Origin'];
+    if (request.method === 'OPTIONS' && (isAdminPath(path) || isAuthPath(path) || path === '/api/public/events' || publicTenantPath(path))) {
+      const allowed = Boolean(cors['Access-Control-Allow-Origin']);
       return {
-        status: allowOrigin ? 204 : 403,
-        headers: {
-          ...cors,
-          'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type'
-        },
+        status: allowed ? 204 : 403,
+        headers: { ...cors, 'X-Request-Id': requestId, 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' },
         body: ''
       };
     }
 
-    if (path === '/api/health' && request.method === 'GET') {
-      return response(200, { ok: true, service: 'm-events-dev-api' });
-    }
-
-    if (path === '/api/public/events') {
-      if (request.method !== 'GET') {
-        return response(405, { error: 'Method not allowed.' }, cors);
+    try {
+      if (path === '/api/health' && request.method === 'GET') {
+        return response(200, { ok: true, service: 'm-events-dev-api' }, requestId, { ...cache });
       }
 
-      const data = await store.read();
-      return response(200, data.events.filter((event) => event.status === 'published').map(publicEvent), cors);
-    }
-
-    if (path === '/api/events') {
-      if (request.method === 'GET') {
-        const data = await store.read();
-        return response(200, { events: data.events }, cors);
-      }
-
-      if (request.method === 'POST') {
-        const parsed = await parseJsonBody(request);
-        if (parsed.error) return { ...parsed.error, headers: { ...parsed.error.headers, ...cors } };
-
-        const event = normalizeEvent(parsed.value);
-        const validation = validateEvent(event);
-        if (!validation.valid) {
-          return response(400, { error: 'Event validation failed.', errors: validation.errors }, cors);
-        }
-
-        await store.update((data) => ({ ...data, events: [...data.events, event] }));
-        return response(201, { event }, cors);
-      }
-
-      return response(405, { error: 'Method not allowed.' }, cors);
-    }
-
-    const eventMatch = path.match(/^\/api\/events\/([^/]+)$/);
-    if (eventMatch) {
-      const id = decodeURIComponent(eventMatch[1]);
-      const data = await store.read();
-      const existing = data.events.find((event) => event.id === id);
-
-      if (request.method === 'GET') {
-        return existing
-          ? response(200, { event: existing }, cors)
-          : response(404, { error: 'Event not found.' }, cors);
-      }
-
-      if (!existing) {
-        return response(404, { error: 'Event not found.' }, cors);
-      }
-
-      if (request.method === 'PATCH') {
-        const parsed = await parseJsonBody(request);
-        if (parsed.error) return { ...parsed.error, headers: { ...parsed.error.headers, ...cors } };
-
-        const event = normalizeEvent({
-          ...existing,
-          ...parsed.value,
-          id,
-          createdAt: existing.createdAt
+      if (path === '/api/auth/login' && request.method === 'POST') {
+        const parsed = await parseJsonBody(request, bodyLimit, requestId, cors);
+        if (parsed.error) return parsed.error;
+        const session = authService.login(parsed.value?.username, parsed.value?.password);
+        const tenant = tenantRepository ? await tenantRepository.getTenant(session.tenantId) : null;
+        return response(200, {
+          authenticated: true,
+          user: { username: authService.username },
+          ...(tenant ? { tenant: { id: tenant.id, name: tenant.name, slug: tenant.slug } } : {})
+        }, requestId, {
+          ...cors,
+          'Set-Cookie': authService.sessionCookie(session.id, Math.floor(authService.sessions.ttlMs / 1000)),
+          'Cache-Control': 'no-store'
         });
-        const validation = validateEvent(event);
-        if (!validation.valid) {
-          return response(400, { error: 'Event validation failed.', errors: validation.errors }, cors);
+      }
+
+      if (path === '/api/auth/logout' && request.method === 'POST') {
+        validateMutationOrigin(request, adminOrigins);
+        authService.logout(request);
+        return response(200, { ok: true }, requestId, {
+          ...cors,
+          'Set-Cookie': authService.clearedCookie(),
+          'Cache-Control': 'no-store'
+        });
+      }
+
+      if (path === '/api/auth/session' && request.method === 'GET') {
+        const session = authService.authenticate(request);
+        const tenant = session && tenantRepository ? await tenantRepository.getTenant(session.tenantId) : null;
+        return session
+          ? response(200, { authenticated: true, user: { username: session.username }, ...(tenant ? { tenant: { id: tenant.id, name: tenant.name, slug: tenant.slug } } : {}) }, requestId, { ...cors, 'Cache-Control': 'no-store' })
+          : response(200, { authenticated: false }, requestId, { ...cors, 'Cache-Control': 'no-store' });
+      }
+
+      if (path === '/api/public/events') {
+        if (request.method !== 'GET') return errorResponse(405, 'METHOD_NOT_ALLOWED', 'Method not allowed.', requestId, cors);
+        return response(200, await service.getPublicEvents(authService.tenantId || ''), requestId, { ...cors, ...cache });
+      }
+
+      const publicMatch = publicTenantPath(path);
+      if (publicMatch) {
+        if (request.method !== 'GET') return errorResponse(405, 'METHOD_NOT_ALLOWED', 'Method not allowed.', requestId, cors);
+        if (!tenantRepository) return errorResponse(404, 'NOT_FOUND', 'Not found.', requestId, cors);
+        const tenant = await tenantRepository.getTenantBySlug(publicMatch[1]);
+        return response(200, await service.getPublicEvents(tenant.id), requestId, { ...cors, ...cache });
+      }
+
+      if (path === '/api/events') {
+        const session = requireAuthentication(authService, request);
+        if (request.method === 'GET') return response(200, { events: await service.getEvents(session.tenantId || '') }, requestId, { ...cors, ...cache });
+        if (request.method === 'POST') {
+          validateMutationOrigin(request, adminOrigins);
+          const parsed = await parseJsonBody(request, bodyLimit, requestId, cors);
+          if (parsed.error) return parsed.error;
+          return response(201, { event: await service.createEvent(session.tenantId || '', parsed.value) }, requestId, cors);
         }
-
-        await store.update((current) => ({
-          ...current,
-          events: current.events.map((item) => item.id === id ? event : item)
-        }));
-        return response(200, { event }, cors);
+        return errorResponse(405, 'METHOD_NOT_ALLOWED', 'Method not allowed.', requestId, cors);
       }
 
-      if (request.method === 'DELETE') {
-        await store.update((current) => ({
-          ...current,
-          events: current.events.filter((item) => item.id !== id)
-        }));
-        return response(200, { ok: true }, cors);
+      const match = path.match(/^\/api\/events\/([^/]+)$/);
+      if (match) {
+        const id = decodeURIComponent(match[1]);
+        const session = requireAuthentication(authService, request);
+        if (request.method === 'GET') return response(200, { event: await service.getEvent(session.tenantId || '', id) }, requestId, cors);
+        if (request.method === 'PATCH') {
+          validateMutationOrigin(request, adminOrigins);
+          await service.getEvent(session.tenantId || '', id);
+          const parsed = await parseJsonBody(request, bodyLimit, requestId, cors);
+          if (parsed.error) return parsed.error;
+          return response(200, { event: await service.updateEvent(session.tenantId || '', id, parsed.value) }, requestId, cors);
+        }
+        if (request.method === 'DELETE') {
+          validateMutationOrigin(request, adminOrigins);
+          await service.deleteEvent(session.tenantId || '', id);
+          return response(200, { ok: true }, requestId, cors);
+        }
+        return errorResponse(405, 'METHOD_NOT_ALLOWED', 'Method not allowed.', requestId, cors);
       }
 
-      return response(405, { error: 'Method not allowed.' }, cors);
+      return errorResponse(404, 'NOT_FOUND', 'Not found.', requestId, cors);
+    } catch (error) {
+      return mapError(error, requestId, cors);
     }
-
-    return response(404, { error: 'Not found.' }, cors);
   };
 }

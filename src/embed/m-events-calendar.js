@@ -323,6 +323,10 @@ function getSegmentClasses(segment) {
 }
 
 class MEventsCalendar extends HTMLElement {
+  static get observedAttributes() {
+    return ['theme'];
+  }
+
   constructor() {
     super();
 
@@ -341,6 +345,12 @@ class MEventsCalendar extends HTMLElement {
 
   connectedCallback() {
     void this.loadEvents();
+  }
+
+  attributeChangedCallback(name) {
+    if (name === 'theme' && !this.loading && this.events) {
+      this.render();
+    }
   }
 
   get feedUrl() {
@@ -397,6 +407,9 @@ class MEventsCalendar extends HTMLElement {
 
   render() {
     const events = this.monthEvents();
+    const accentStyle = this.hasAttribute('accent')
+      ? `--m-events-primary:${escapeHtml(this.accent)};`
+      : '';
     const allMultiDayEvents = events.filter((e) => isMultiDay(e));
     const sortedMultiDayEvents = sortMultiDayEvents(allMultiDayEvents);
 
@@ -508,6 +521,10 @@ class MEventsCalendar extends HTMLElement {
 
         const day = dayDate.getDate();
         const dayEvents = dayMap.get(day) || [];
+        const today = new Date();
+        const isToday = dayDate.getFullYear() === today.getFullYear()
+          && dayDate.getMonth() === today.getMonth()
+          && dayDate.getDate() === today.getDate();
 
         const singleDayEvents = dayEvents.filter((e) => !isMultiDay(e));
 
@@ -527,7 +544,10 @@ class MEventsCalendar extends HTMLElement {
           `;
         }
 
-        const dayClasses = isCurrentMonth ? 'day' : 'day day--outside-month';
+        const dayClasses = [
+          isCurrentMonth ? 'day' : 'day day--outside-month',
+          isToday ? 'day--today' : ''
+        ].filter(Boolean).join(' ');
 
         dayCellsHtml += `
           <div class="${dayClasses}">
@@ -577,7 +597,7 @@ class MEventsCalendar extends HTMLElement {
 
       <section
         class="calendar"
-        style="--m-events-accent:${escapeHtml(this.accent)}"
+        style="${accentStyle}"
       >
         ${events.length === 0 ? '<p class="calendar-status">No published events.</p>' : ''}
         <header class="calendar-header">

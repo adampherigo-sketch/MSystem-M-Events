@@ -6,6 +6,7 @@ import {
   updateEvent
 } from '../data/event-repository.js';
 import { HttpEventProvider } from '../data/http-event-provider.js';
+import { HttpAuthClient } from '../data/http-auth-client.js';
 import { getDevelopmentRuntimeConfig } from '../data/runtime-config.js';
 import { createEventForm } from './event-form.js';
 import {
@@ -38,8 +39,12 @@ const state = {
 
 let adminCalendar = null;
 const runtimeConfig = getDevelopmentRuntimeConfig();
+const managerPage = document.querySelector('.event-manager-page');
+const logoutButton = document.querySelector('#logout');
+let authenticatedTenantName = '';
 
 if (runtimeConfig.adminApi) {
+  managerPage?.classList.add('is-auth-pending');
   configureEventProvider(new HttpEventProvider({ baseUrl: runtimeConfig.adminApi }));
 }
 
@@ -194,7 +199,7 @@ function renderProviderIndicator() {
   const indicator = document.createElement('small');
   indicator.className = 'provider-indicator';
   indicator.textContent = runtimeConfig.adminApi
-    ? 'Data: Remote Development API'
+    ? `Data: Remote Development API${authenticatedTenantName ? ` · Client: ${authenticatedTenantName}` : ''}`
     : 'Data: Local Development Storage';
   header.appendChild(indicator);
 }
@@ -497,6 +502,15 @@ async function renderAll() {
 function bindEvents() {
   document.querySelector('#add-event')?.addEventListener('click', () => openPanel());
 
+  logoutButton?.addEventListener('click', async () => {
+    logoutButton.disabled = true;
+    try {
+      await new HttpAuthClient({ baseUrl: runtimeConfig.adminApi }).logout();
+    } finally {
+      globalThis.location.replace(`./login.html?admin-api=${encodeURIComponent(runtimeConfig.adminApi)}`);
+    }
+  });
+
   document.querySelector('.view-switcher')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-view]');
     if (!button) {
@@ -539,7 +553,23 @@ function bindEvents() {
   });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  if (runtimeConfig.adminApi) {
+    try {
+      const { payload } = await new HttpAuthClient({ baseUrl: runtimeConfig.adminApi }).session();
+      if (!payload?.authenticated) {
+        globalThis.location.replace(`./login.html?admin-api=${encodeURIComponent(runtimeConfig.adminApi)}&returnTo=/views/events.html`);
+        return;
+      }
+      authenticatedTenantName = payload.tenant?.name || '';
+      if (logoutButton) logoutButton.hidden = false;
+    } catch {
+      globalThis.location.replace(`./login.html?admin-api=${encodeURIComponent(runtimeConfig.adminApi)}&returnTo=/views/events.html`);
+      return;
+    }
+    managerPage?.classList.remove('is-auth-pending');
+  }
+
   adminCalendar = createAdminCalendar({
     container: document.querySelector('#admin-calendar'),
     getEvents,
