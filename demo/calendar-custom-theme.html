@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Events | Northline Arts</title>
+  <style>
+    :root { color: #2b2725; background: #eee9e2; font-family: Georgia, serif; }
+    body { margin: 0; }
+    .client-shell { max-width: 1100px; margin: 0 auto; padding: 48px 24px 72px; }
+    .client-shell h1 { margin: 0 0 10px; color: #6b213c; }
+    .events-section { margin-top: 40px; }
+    m-events-calendar { --m-events-font: Georgia, serif; --m-events-primary: #6b213c; --m-events-primary-text: #fff; --m-events-background: #fffdf8; --m-events-surface: #f4eee7; --m-events-text: #2b2725; --m-events-text-muted: #6f6f6f; --m-events-border: #d8ccc1; --m-events-radius: 4px; --m-events-button-radius: 6px; --m-events-event-radius: 5px; }
+  </style>
+</head>
+<body>
+  <main class="client-shell">
+    <h1>Northline Arts</h1>
+    <p>Exhibitions, workshops, and neighborhood conversations.</p>
+    <section class="events-section" aria-labelledby="events-heading">
+      <h2 id="events-heading">Events</h2>
+      <m-events-calendar theme="custom"></m-events-calendar>
+    </section>
+  </main>
+  <script type="module" src="../src/embed/m-events-calendar.js"></script>
+</body>
+</html>

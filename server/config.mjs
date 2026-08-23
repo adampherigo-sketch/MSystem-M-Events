@@ -1,0 +1,53 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const serverDirectory = fileURLToPath(new URL('.', import.meta.url));
+const projectDirectory = join(serverDirectory, '..');
+
+function positiveInteger(value, fallback, name) {
+  const parsed = Number(value || fallback);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new Error(`${name} must be a positive integer.`);
+  }
+  return parsed;
+}
+
+function durationMilliseconds(value, fallback) {
+  const parsed = Number(value || fallback);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error('M_EVENTS_SESSION_TTL must be a positive duration in seconds.');
+  }
+  return parsed * 1000;
+}
+
+function developmentOrigins(value) {
+  if (!value) {
+    return new Set([
+      'http://localhost:8080',
+      'http://127.0.0.1:8080',
+      'http://localhost:8081',
+      'http://127.0.0.1:8081'
+    ]);
+  }
+
+  return new Set(value.split(',').map((origin) => origin.trim()).filter(Boolean));
+}
+
+export function getServerConfig(env = process.env) {
+  const host = env.M_EVENTS_HOST || '127.0.0.1';
+  if (host === '0.0.0.0') {
+    throw new Error('M_EVENTS_HOST must not default to 0.0.0.0 for the unauthenticated development API.');
+  }
+
+  return {
+    host,
+    port: positiveInteger(env.M_EVENTS_PORT, 8787, 'M_EVENTS_PORT'),
+    dataFile: env.M_EVENTS_DATA_FILE || join(projectDirectory, '.data', 'm-events.json'),
+    bodyLimit: positiveInteger(env.M_EVENTS_BODY_LIMIT, 64 * 1024, 'M_EVENTS_BODY_LIMIT'),
+    adminOrigins: developmentOrigins(env.M_EVENTS_ADMIN_ORIGINS),
+    adminUsername: env.M_EVENTS_ADMIN_USERNAME || '',
+    adminPassword: env.M_EVENTS_ADMIN_PASSWORD || '',
+    adminTenantId: env.M_EVENTS_ADMIN_TENANT_ID || '',
+    sessionTtlMs: durationMilliseconds(env.M_EVENTS_SESSION_TTL, 8 * 60 * 60)
+  };
+}

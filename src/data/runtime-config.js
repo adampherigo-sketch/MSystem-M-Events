@@ -12,6 +12,13 @@ function safeHttpUrl(value) {
     if (!['http:', 'https:'].includes(url.protocol)) {
       return null;
     }
+
+    const pageHost = globalThis.location?.hostname;
+    if ((pageHost === 'localhost' || pageHost === '127.0.0.1')
+      && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')) {
+      url.hostname = pageHost;
+    }
+
     return url.href;
   } catch {
     return null;

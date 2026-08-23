@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Events | Heritage Studio</title>
+  <style>
+    :root { color: #302a26; background: #f2eee8; font-family: Georgia, 'Times New Roman', serif; }
+    body { margin: 0; }
+    .site-shell { max-width: 1120px; margin: 0 auto; padding: 32px 24px 72px; }
+    header { padding: 24px 0 44px; border-bottom: 1px solid #cfc4b7; }
+    h1 { margin: 0; font-size: 2.4rem; }
+    p { color: #75685d; }
+    .events-section { margin-top: 42px; }
+    m-events-calendar { display: block; width: 100%; }
+  </style>
+</head>
+<body>
+  <main class="site-shell">
+    <header><h1>Heritage Studio</h1><p>Gatherings, talks, and community events.</p></header>
+    <section class="events-section" aria-labelledby="events-heading">
+      <h2 id="events-heading">Upcoming events</h2>
+      <m-events-calendar theme="inherit"></m-events-calendar>
+    </section>
+  </main>
+  <script type="module" src="../src/embed/m-events-calendar.js"></script>
+</body>
+</html>

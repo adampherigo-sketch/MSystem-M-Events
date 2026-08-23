@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev:api": "node server/dev-api.mjs"
+    "dev:api": "node server/dev-api.mjs",
+    "test:server": "node tests/server/file-store.test.mjs && node tests/server/p2.3.test.mjs && node tests/server/auth.test.mjs && node tests/server/tenant.test.mjs && node tests/server/migration.test.mjs"
   }
 }

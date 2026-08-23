@@ -41,6 +41,10 @@ button {
   padding: 40px 20px 72px;
 }
 
+.event-manager-page.is-auth-pending {
+  visibility: hidden;
+}
+
 .page-header {
   display: flex;
   align-items: center;

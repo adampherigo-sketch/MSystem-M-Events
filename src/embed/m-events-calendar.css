@@ -2,16 +2,39 @@
   display: block;
   width: 100%;
 
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  --m-events-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --m-events-font-size: 1rem;
+  --m-events-heading-font-size: 1.15rem;
+  --m-events-heading-font-weight: 700;
+  --m-events-event-font-size: 0.78rem;
+  --m-events-background: #ffffff;
+  --m-events-surface: #f8fafc;
+  --m-events-text: #20232a;
+  --m-events-text-muted: #64748b;
+  --m-events-primary: #5b55d6;
+  --m-events-primary-text: #ffffff;
+  --m-events-border: #e5e7eb;
+  --m-events-today-background: var(--m-events-primary);
+  --m-events-today-text: var(--m-events-primary-text);
+  --m-events-event-background: color-mix(in srgb, var(--m-events-primary) 10%, var(--m-events-background));
+  --m-events-event-text: var(--m-events-text);
+  --m-events-hover-background: color-mix(in srgb, var(--m-events-primary) 18%, var(--m-events-background));
+  --m-events-radius: 16px;
+  --m-events-button-radius: 10px;
+  --m-events-event-radius: 6px;
+  --m-events-padding: 18px;
+  --m-events-cell-gap: 5px;
+  --m-events-event-gap: 4px;
+  --m-events-border-width: 1px;
 
-  color: #20232a;
+  font-family: var(--m-events-font);
+  font-size: var(--m-events-font-size);
+  color: var(--m-events-text);
+}
+
+:host([theme="inherit"]) {
+  --m-events-font: inherit;
+  --m-events-text: inherit;
 }
 
 * {
@@ -29,10 +52,10 @@ a {
 
   width: 100%;
 
-  background: #fff;
+  background: var(--m-events-background);
 
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
+  border: var(--m-events-border-width) solid var(--m-events-border);
+  border-radius: var(--m-events-radius);
 
   box-shadow:
     0 12px 32px
@@ -42,7 +65,7 @@ a {
 .calendar-status {
   margin: 0;
   padding: 28px 20px;
-  color: #5d6783;
+  color: var(--m-events-text-muted);
   text-align: center;
 }
 
@@ -55,32 +78,43 @@ a {
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
 
-  padding: 18px 20px;
+  padding: var(--m-events-padding) 20px;
 
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: var(--m-events-border-width) solid var(--m-events-border);
 }
 
 .calendar-header h2 {
   margin: 0;
 
   text-align: center;
-  font-size: 1.15rem;
+  font-size: var(--m-events-heading-font-size);
+  font-weight: var(--m-events-heading-font-weight);
 }
 
 .nav {
   width: 38px;
   height: 38px;
 
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  border: var(--m-events-border-width) solid var(--m-events-border);
+  border-radius: var(--m-events-button-radius);
 
-  background: #fff;
+  background: var(--m-events-background);
+  color: var(--m-events-text);
 
   cursor: pointer;
 }
 
 .nav:hover {
-  border-color: var(--m-events-accent);
+  border-color: var(--m-events-primary);
+}
+
+.nav:focus-visible,
+.event:focus-visible,
+.multi-day-segment:focus-visible,
+.detail-close:focus-visible,
+.event-detail a:focus-visible {
+  outline: 2px solid var(--m-events-primary);
+  outline-offset: 2px;
 }
 
 .weekdays,
@@ -92,9 +126,9 @@ a {
 }
 
 .weekdays {
-  background: #f8fafc;
+  background: var(--m-events-surface);
 
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: var(--m-events-border-width) solid var(--m-events-border);
 }
 
 .weekdays > div {
@@ -102,7 +136,7 @@ a {
 
   text-align: center;
 
-  color: #64748b;
+  color: var(--m-events-text-muted);
 
   font-size: 0.78rem;
   font-weight: 700;
@@ -122,7 +156,7 @@ a {
   --event-lane-gap: 4px;
 
   position: relative;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: var(--m-events-border-width) solid var(--m-events-border);
 }
 
 .week-multi-day {
@@ -144,14 +178,14 @@ a {
 .multi-day-segment {
   padding: 3px 6px;
 
-  border-left: 3px solid var(--m-events-accent);
-  border-radius: 6px;
+  border-left: 3px solid var(--m-events-primary);
+  border-radius: var(--m-events-event-radius);
 
   background:
     color-mix(
       in srgb,
-      var(--m-events-accent) 15%,
-      white
+      var(--m-events-primary) 15%,
+      var(--m-events-background)
     );
 
   cursor: pointer;
@@ -167,32 +201,32 @@ a {
 }
 
 .multi-day-segment.segment-start {
-  border-radius: 6px 0 0 6px;
+  border-radius: var(--m-events-event-radius) 0 0 var(--m-events-event-radius);
 }
 
 .multi-day-segment.segment-end {
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--m-events-event-radius) var(--m-events-event-radius) 0;
 }
 
 .multi-day-segment.segment-start.segment-end {
-  border-radius: 6px;
+  border-radius: var(--m-events-event-radius);
 }
 
 .multi-day-segment.segment-continue {
   border-radius: 0;
 
-  border-left: 3px solid var(--m-events-accent);
+  border-left: 3px solid var(--m-events-primary);
 }
 
 .segment-bar {
-  font-size: 0.75rem;
+  font-size: var(--m-events-event-font-size);
   font-weight: 500;
 
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 
-  color: #1f2937;
+  color: var(--m-events-event-text);
 
   flex: 1;
 }
@@ -201,8 +235,8 @@ a {
   background:
     color-mix(
       in srgb,
-      var(--m-events-accent) 25%,
-      white
+      var(--m-events-primary) 25%,
+      var(--m-events-background)
     );
 }
 
@@ -235,10 +269,10 @@ a {
 
   padding: 10px;
 
-  border-right: 1px solid #e5e7eb;
-  border-bottom: 1px solid #e5e7eb;
+  border-right: var(--m-events-border-width) solid var(--m-events-border);
+  border-bottom: var(--m-events-border-width) solid var(--m-events-border);
 
-  background: #fff;
+  background: var(--m-events-background);
 
   display: flex;
   flex-direction: column;
@@ -249,16 +283,22 @@ a {
 }
 
 .day--empty {
-  background: #fafafa;
+  background: var(--m-events-surface);
 }
 
 .day--outside-month {
-  background: #fafafa;
-  color: #9ca3af;
+  background: color-mix(in srgb, var(--m-events-surface) 75%, var(--m-events-background));
+  color: var(--m-events-text-muted);
 }
 
 .day--outside-month .day-number {
-  color: #9ca3af;
+  color: var(--m-events-text-muted);
+}
+
+.day--today .day-number {
+  border-radius: 50%;
+  background: var(--m-events-today-background);
+  color: var(--m-events-today-text);
 }
 
 .day-number {
@@ -279,7 +319,7 @@ a {
 .day-events {
   display: grid;
 
-  gap: 5px;
+  gap: var(--m-events-event-gap);
 
   margin-top: 6px;
 
@@ -294,18 +334,18 @@ a {
   padding: 6px 8px;
 
   border: 0;
-  border-left: 3px solid var(--m-events-accent);
+  border-left: 3px solid var(--m-events-primary);
 
-  border-radius: 6px;
+  border-radius: var(--m-events-event-radius);
 
   background:
     color-mix(
       in srgb,
-      var(--m-events-accent) 10%,
-      white
+      var(--m-events-primary) 10%,
+      var(--m-events-background)
     );
 
-  color: #1f2937;
+  color: var(--m-events-event-text);
 
   text-align: left;
   text-overflow: ellipsis;
@@ -313,11 +353,16 @@ a {
 
   cursor: pointer;
 
-  font-size: 0.78rem;
+  font-size: var(--m-events-event-font-size);
+}
+
+.event:hover,
+.multi-day-segment:hover {
+  background: var(--m-events-hover-background);
 }
 
 .more {
-  color: #64748b;
+  color: var(--m-events-text-muted);
 
   font-size: 0.72rem;
 }
@@ -337,10 +382,11 @@ a {
   margin: 0 auto;
   padding: 22px;
 
-  border: 1px solid #e5e7eb;
-  border-radius: 14px;
+  border: var(--m-events-border-width) solid var(--m-events-border);
+  border-radius: var(--m-events-radius);
 
-  background: #fff;
+  background: var(--m-events-surface);
+  color: var(--m-events-text);
 
   box-shadow:
     0 20px 50px
@@ -362,7 +408,7 @@ a {
 
   margin-top: 10px;
 
-  color: var(--m-events-accent);
+  color: var(--m-events-primary);
 
   font-weight: 700;
 }
@@ -377,15 +423,16 @@ a {
   height: 32px;
 
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--m-events-button-radius);
 
-  background: #f1f5f9;
+  background: var(--m-events-background);
+  color: var(--m-events-text);
 
   cursor: pointer;
 }
 
 .detail-date {
-  color: #475569;
+  color: var(--m-events-text-muted);
 
   font-weight: 600;
 }
@@ -446,7 +493,7 @@ a {
 
     border-radius: 50%;
 
-    background: var(--m-events-accent);
+    background: var(--m-events-primary);
   }
 
   .event {
@@ -467,7 +514,7 @@ a {
 
     border-radius: 50%;
 
-    background: var(--m-events-accent);
+    background: var(--m-events-primary);
   }
 
   .more {

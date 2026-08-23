@@ -1,4 +1,4 @@
-const VALID_STATUSES = new Set([
+export const VALID_STATUSES = new Set([
   'draft',
   'published',
   'cancelled',
@@ -22,6 +22,7 @@ export function normalizeEvent(input = {}) {
 
   return {
     id: input.id || makeId(),
+    ...(input.tenantId ? { tenantId: String(input.tenantId) } : {}),
 
     title: String(input.title || '').trim(),
     description: String(input.description || '').trim(),
@@ -59,6 +60,8 @@ export function validateEvent(event) {
 
   if (!event.start) {
     errors.push('Event start date is required.');
+  } else if (Number.isNaN(new Date(event.start).getTime())) {
+    errors.push('Event start date is invalid.');
   }
 
   if (event.registrationUrl && !/^https?:\/\/.+/.test(event.registrationUrl)) {
@@ -67,6 +70,10 @@ export function validateEvent(event) {
 
   if (event.end && new Date(event.end) < new Date(event.start)) {
     errors.push('Event end date cannot be before the start date.');
+  }
+
+  if (event.end && Number.isNaN(new Date(event.end).getTime())) {
+    errors.push('Event end date is invalid.');
   }
 
   return {
