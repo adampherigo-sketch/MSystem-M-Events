@@ -1,31 +1,30 @@
-import { HttpAuthClient } from '../data/http-auth-client.js';
-import { getDevelopmentRuntimeConfig } from '../data/runtime-config.js';
+import { SupabaseAuthClient } from '../data/supabase-auth-client.js';
 
-const config = getDevelopmentRuntimeConfig();
+const config = globalThis.M_EVENTS_CONFIG || {};
 const form = document.querySelector('#login-form');
 const errorElement = document.querySelector('#login-error');
 const submitButton = form?.querySelector('button[type="submit"]');
 
 function safeReturnUrl() {
-  const returnTo = new URLSearchParams(globalThis.location.search).get('returnTo');
-  if (!returnTo || !returnTo.startsWith('/views/events.html')) {
-    return '/views/events.html';
-  }
-  return returnTo;
-}
-
-function safeManagerOrigin() {
-  const api = new URL(config.adminApi);
-  const hostMatches = api.hostname === globalThis.location.hostname;
-  if (hostMatches) {
-    return globalThis.location.origin;
+  const raw = new URLSearchParams(globalThis.location.search).get('returnTo');
+  if (!raw) {
+    return './events.html';
   }
 
-  if (api.hostname === 'localhost' || api.hostname === '127.0.0.1') {
-    return `${globalThis.location.protocol}//${api.hostname}${globalThis.location.port ? `:${globalThis.location.port}` : ''}`;
-  }
+  try {
+    const candidate = new URL(raw, globalThis.location.origin);
+    if (candidate.origin !== globalThis.location.origin) {
+      return './events.html';
+    }
 
-  return globalThis.location.origin;
+    if (!candidate.pathname.startsWith('/views/')) {
+      return './events.html';
+    }
+
+    return `${candidate.pathname}${candidate.search}${candidate.hash}`;
+  } catch {
+    return './events.html';
+  }
 }
 
 function showError(message) {
@@ -34,8 +33,9 @@ function showError(message) {
 
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!config.adminApi || form.dataset.busy === 'true') {
-    showError('Remote admin access is not configured.');
+
+  if (!config.supabaseUrl || !config.supabasePublishableKey || form.dataset.busy === 'true') {
+    showError('Admin access is not configured.');
     return;
   }
 
@@ -45,15 +45,22 @@ form?.addEventListener('submit', async (event) => {
 
   try {
     const data = new FormData(form);
-    const client = new HttpAuthClient({ baseUrl: config.adminApi });
-    const { response } = await client.login(data.get('username'), data.get('password'));
-    if (!response.ok) {
+    const email = String(data.get('email') || '').trim();
+    const password = String(data.get('password') || '');
+    const client = new SupabaseAuthClient({
+      url: config.supabaseUrl,
+      publishableKey: config.supabasePublishableKey
+    });
+
+    const { response } = await client.login(email, password);
+    if (!response || !response.ok) {
       showError('Unable to sign in.');
       return;
     }
-    globalThis.location.assign(`${safeManagerOrigin()}${safeReturnUrl()}?admin-api=${encodeURIComponent(config.adminApi)}`);
+
+    globalThis.location.assign(safeReturnUrl());
   } catch {
-    showError('Unable to connect to the development API.');
+    showError('Unable to connect to the authentication service.');
   } finally {
     form.dataset.busy = 'false';
     submitButton.disabled = false;

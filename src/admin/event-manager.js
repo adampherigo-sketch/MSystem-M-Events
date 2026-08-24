@@ -7,6 +7,8 @@ import {
 } from '../data/event-repository.js';
 import { HttpEventProvider } from '../data/http-event-provider.js';
 import { HttpAuthClient } from '../data/http-auth-client.js';
+import { SupabaseAuthClient } from '../data/supabase-auth-client.js';
+import { SupabaseEventProvider } from '../data/supabase-event-provider.js';
 import { getDevelopmentRuntimeConfig } from '../data/runtime-config.js';
 import { createEventForm } from './event-form.js';
 import {
@@ -39,11 +41,27 @@ const state = {
 
 let adminCalendar = null;
 const runtimeConfig = getDevelopmentRuntimeConfig();
+const config = globalThis.M_EVENTS_CONFIG || {};
+const isSupabaseMode = Boolean(config.supabaseUrl && config.supabasePublishableKey);
+let authClient = null;
 const managerPage = document.querySelector('.event-manager-page');
 const logoutButton = document.querySelector('#logout');
 let authenticatedTenantName = '';
 
-if (runtimeConfig.adminApi) {
+if (isSupabaseMode) {
+  managerPage?.classList.add('is-auth-pending');
+  authClient = new SupabaseAuthClient({
+    url: config.supabaseUrl,
+    publishableKey: config.supabasePublishableKey
+  });
+
+  configureEventProvider(new SupabaseEventProvider({
+    url: config.supabaseUrl,
+    publishableKey: config.supabasePublishableKey,
+    tenantId: config.tenantId || 'pma-consulting',
+    getAccessToken: () => authClient.getAccessToken()
+  }));
+} else if (runtimeConfig.adminApi) {
   managerPage?.classList.add('is-auth-pending');
   configureEventProvider(new HttpEventProvider({ baseUrl: runtimeConfig.adminApi }));
 }
@@ -198,9 +216,13 @@ function renderProviderIndicator() {
 
   const indicator = document.createElement('small');
   indicator.className = 'provider-indicator';
-  indicator.textContent = runtimeConfig.adminApi
-    ? `Data: Remote Development API${authenticatedTenantName ? ` · Client: ${authenticatedTenantName}` : ''}`
-    : 'Data: Local Development Storage';
+  if (isSupabaseMode) {
+    indicator.textContent = `Data: Supabase${authenticatedTenantName ? ` · Client: ${authenticatedTenantName}` : ''}`;
+  } else {
+    indicator.textContent = runtimeConfig.adminApi
+      ? `Data: Remote Development API${authenticatedTenantName ? ` · Client: ${authenticatedTenantName}` : ''}`
+      : 'Data: Local Development Storage';
+  }
   header.appendChild(indicator);
 }
 
@@ -505,9 +527,17 @@ function bindEvents() {
   logoutButton?.addEventListener('click', async () => {
     logoutButton.disabled = true;
     try {
+      if (isSupabaseMode && authClient) {
+        await authClient.logout();
+        globalThis.location.replace('./login.html');
+        return;
+      }
+
       await new HttpAuthClient({ baseUrl: runtimeConfig.adminApi }).logout();
     } finally {
-      globalThis.location.replace(`./login.html?admin-api=${encodeURIComponent(runtimeConfig.adminApi)}`);
+      if (!isSupabaseMode) {
+        globalThis.location.replace(`./login.html?admin-api=${encodeURIComponent(runtimeConfig.adminApi)}`);
+      }
     }
   });
 
@@ -554,7 +584,23 @@ function bindEvents() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-  if (runtimeConfig.adminApi) {
+  if (isSupabaseMode) {
+    try {
+      const { payload } = await authClient.session();
+      if (!payload?.authenticated) {
+        globalThis.location.replace('./login.html?returnTo=/views/events.html');
+        return;
+      }
+
+      authenticatedTenantName = payload.user?.email || '';
+      if (logoutButton) logoutButton.hidden = false;
+    } catch {
+      globalThis.location.replace('./login.html?returnTo=/views/events.html');
+      return;
+    }
+
+    managerPage?.classList.remove('is-auth-pending');
+  } else if (runtimeConfig.adminApi) {
     try {
       const { payload } = await new HttpAuthClient({ baseUrl: runtimeConfig.adminApi }).session();
       if (!payload?.authenticated) {
@@ -567,6 +613,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       globalThis.location.replace(`./login.html?admin-api=${encodeURIComponent(runtimeConfig.adminApi)}&returnTo=/views/events.html`);
       return;
     }
+    managerPage?.classList.remove('is-auth-pending');
+  } else {
     managerPage?.classList.remove('is-auth-pending');
   }
 
