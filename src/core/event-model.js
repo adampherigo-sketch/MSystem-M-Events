@@ -42,7 +42,7 @@ export function normalizeEvent(input = {}) {
     status,
 
     createdAt: input.createdAt || now,
-    updatedAt: now,
+    updatedAt: input.updatedAt || now,
 
     publishedAt:
       status === 'published'
