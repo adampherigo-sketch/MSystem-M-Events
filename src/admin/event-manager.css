@@ -539,16 +539,14 @@ button {
   position: fixed;
   inset: 0;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   padding: 20px;
   background: rgba(15, 23, 42, 0.34);
   z-index: 30;
   overflow-x: hidden;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  overflow: hidden;
   overscroll-behavior: contain;
-  touch-action: pan-y;
 }
 
 #event-panel[hidden] {
@@ -558,13 +556,20 @@ button {
 #event-panel > * {
   max-width: 760px;
   width: 100%;
-  margin: 20px auto;
   min-height: 0;
 }
 
 .panel-shell {
+  display: flex;
+  flex-direction: column;
   max-width: 760px;
   width: 100%;
+  max-height: calc(100dvh - 40px);
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
   min-height: 0;
 }
 
@@ -575,8 +580,8 @@ button {
   gap: 12px;
   padding: 18px 20px 12px;
   background: #fff;
-  border: 1px solid var(--line);
-  border-bottom: none;
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
   border-radius: 18px 18px 0 0;
 }
 
@@ -605,14 +610,20 @@ button {
 
 .event-form {
   background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 0 0 18px 18px;
+  border: 0;
+  border-radius: 0;
   padding: 20px;
   max-height: none;
   overflow: visible;
-  -webkit-overflow-scrolling: auto;
+}
+
+.panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  touch-action: pan-y;
 }
 
 .form-grid {
@@ -812,15 +823,10 @@ button {
 
 @media (max-width: 760px) {
   #event-panel {
-    align-content: start;
     padding: 12px;
-    overflow-y: auto;
-    overflow-x: hidden;
-    -webkit-overflow-scrolling: touch;
   }
 
   #event-panel > * {
-    margin: 12px auto;
     width: min(100%, 760px);
   }
 
@@ -917,18 +923,14 @@ button {
 @media (max-width: 600px) {
   #event-panel {
     align-items: flex-start;
-    align-content: flex-start;
-    flex-direction: column;
     justify-content: stretch;
     width: 100%;
     height: 100dvh;
     max-height: 100dvh;
     padding: max(12px, env(safe-area-inset-top))
       max(12px, env(safe-area-inset-right))
-      calc(max(12px, env(safe-area-inset-bottom)) + 96px)
+      max(12px, env(safe-area-inset-bottom))
       max(12px, env(safe-area-inset-left));
-    scroll-padding-top: max(12px, env(safe-area-inset-top));
-    scroll-padding-bottom: calc(max(12px, env(safe-area-inset-bottom)) + 96px);
   }
 
   #event-panel > *,
@@ -945,6 +947,16 @@ button {
     border-radius: 12px 12px 0 0;
   }
 
+  .panel-shell {
+    height: 100%;
+    max-height: none;
+    border-radius: 12px;
+  }
+
+  .panel-body {
+    padding-bottom: 96px;
+  }
+
   .panel-header h3 {
     font-size: 1.2rem;
   }
@@ -958,7 +970,6 @@ button {
 
   .event-form {
     padding: 14px;
-    border-radius: 0 0 12px 12px;
   }
 
   .form-grid {
@@ -997,9 +1008,4 @@ button {
     min-height: 44px;
   }
 
-  .form-actions::after {
-    content: '';
-    display: block;
-    min-height: 96px;
-  }
 }

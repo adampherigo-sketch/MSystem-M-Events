@@ -390,8 +390,12 @@ function openPanel(event = null, initialStartDate = '') {
     onCancel: closePanel
   });
 
+  const body = document.createElement('div');
+  body.className = 'panel-body';
+  body.appendChild(form);
+
   shell.appendChild(heading);
-  shell.appendChild(form);
+  shell.appendChild(body);
 
   panel.innerHTML = '';
   panel.appendChild(shell);
