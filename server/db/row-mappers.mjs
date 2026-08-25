@@ -23,6 +23,7 @@ export function mapEventRow(row) {
     },
     category: row.category,
     registrationUrl: row.registration_url,
+    attachment: row.attachment || null,
     status: row.status,
     createdAt: toIsoString(row.created_at),
     updatedAt: toIsoString(row.updated_at),

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ValidationError, NotFoundError } from './errors.mjs';
+import { ValidationError, NotFoundError, StorageError } from './errors.mjs';
 import { isAuthPath, requireAuthentication, validateMutationOrigin } from './auth/auth-middleware.mjs';
 
 function response(status, payload, requestId, headers = {}) {
@@ -68,16 +68,60 @@ async function parseJsonBody(request, limit, requestId, cors) {
   }
 }
 
+async function parseAttachmentBody(request, limit) {
+  const contentType = request.headers['content-type'] || '';
+  const boundary = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i)?.[1] || contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i)?.[2];
+  if (!boundary) throw new ValidationError('Attachment upload must use multipart form data.');
+
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > limit) throw new ValidationError('Attachment exceeds the maximum size.');
+    chunks.push(chunk);
+  }
+
+  const body = Buffer.concat(chunks);
+  const marker = Buffer.from(`--${boundary}`);
+  const start = body.indexOf(marker);
+  const headerEnd = body.indexOf(Buffer.from('\r\n\r\n'), start);
+  if (start < 0 || headerEnd < 0) throw new ValidationError('Attachment upload is invalid.');
+  const end = body.indexOf(marker, headerEnd + 4);
+  if (end < 0) throw new ValidationError('Attachment upload is invalid.');
+
+  const headers = body.slice(start + marker.length, headerEnd).toString('utf8');
+  const disposition = headers.match(/content-disposition:[^\r\n]*name="file"[^\r\n]*filename="([^"]*)"/i);
+  const type = headers.match(/content-type:\s*([^\r\n]+)/i)?.[1]?.trim().toLowerCase() || '';
+  if (!disposition) throw new ValidationError('Attachment file is missing.');
+
+  const data = body.slice(headerEnd + 4, end - 2);
+  return { name: disposition[1], type, size: data.length, data };
+}
+
 function mapError(error, requestId, cors) {
   if (error.code === 'AUTH_REQUIRED') return errorResponse(401, 'AUTH_REQUIRED', 'Authentication required.', requestId, cors);
   if (error.code === 'ORIGIN_NOT_ALLOWED') return errorResponse(403, 'ORIGIN_NOT_ALLOWED', 'Origin is not allowed.', requestId, cors);
   if (error.message === 'LOGIN_FAILED' || error.message === 'LOGIN_THROTTLED') return errorResponse(401, 'AUTH_FAILED', 'Unable to sign in.', requestId, cors);
   if (error instanceof ValidationError) return errorResponse(400, error.code, error.message, requestId, cors, error.details);
   if (error instanceof NotFoundError) return errorResponse(404, error.code, error.message, requestId, cors);
+  if (error.code === 'STORAGE_ERROR') return errorResponse(503, 'ATTACHMENT_STORAGE_UNAVAILABLE', 'Attachment storage is unavailable.', requestId, cors);
   return errorResponse(500, 'SERVER_ERROR', 'Development API error.', requestId, cors);
 }
 
-export function createApiRouter({ service, bodyLimit, adminOrigins, authService, tenantRepository = null }) {
+async function requireAttachmentAuthentication(authService, supabaseTokenAuth, request) {
+  if (request.headers.authorization) {
+    const session = await supabaseTokenAuth?.authenticate(request);
+    if (!session) {
+      const error = new Error('Authentication required.');
+      error.code = 'AUTH_REQUIRED';
+      throw error;
+    }
+    return session;
+  }
+  return requireAuthentication(authService, request);
+}
+
+export function createApiRouter({ service, bodyLimit, adminOrigins, authService, tenantRepository = null, attachmentStore = null, supabaseTokenAuth = null }) {
   return async function route(request, requestId = randomUUID()) {
     const url = new URL(request.url, 'http://127.0.0.1');
     const path = url.pathname;
@@ -88,7 +132,7 @@ export function createApiRouter({ service, bodyLimit, adminOrigins, authService,
       const allowed = Boolean(cors['Access-Control-Allow-Origin']);
       return {
         status: allowed ? 204 : 403,
-        headers: { ...cors, 'X-Request-Id': requestId, 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' },
+        headers: { ...cors, 'X-Request-Id': requestId, 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' },
         body: ''
       };
     }
@@ -154,6 +198,39 @@ export function createApiRouter({ service, bodyLimit, adminOrigins, authService,
           if (parsed.error) return parsed.error;
           return response(201, { event: await service.createEvent(session.tenantId || '', parsed.value) }, requestId, cors);
         }
+        return errorResponse(405, 'METHOD_NOT_ALLOWED', 'Method not allowed.', requestId, cors);
+      }
+
+      const attachmentMatch = path.match(/^\/api\/events\/([^/]+)\/attachment$/);
+      if (attachmentMatch) {
+        const id = decodeURIComponent(attachmentMatch[1]);
+        const session = await requireAttachmentAuthentication(authService, supabaseTokenAuth, request);
+        validateMutationOrigin(request, adminOrigins);
+        const event = await service.getEvent(session.tenantId || '', id);
+        if (!attachmentStore) throw new StorageError();
+
+        if (request.method === 'POST') {
+          const file = await parseAttachmentBody(request, 11 * 1024 * 1024);
+          const attachment = await attachmentStore.upload({
+            tenantId: session.tenantId || '',
+            eventId: event.id,
+            ...file
+          });
+          return response(201, { attachment }, requestId, cors);
+        }
+
+        if (request.method === 'DELETE') {
+          const parsed = await parseJsonBody(request, bodyLimit, requestId, cors);
+          if (parsed.error) return parsed.error;
+          const pathToDelete = parsed.value?.path || event.attachment?.path;
+          const expectedPrefix = `tenants/${session.tenantId || ''}/events/${event.id}/`;
+          if (pathToDelete && !pathToDelete.startsWith(expectedPrefix)) {
+            throw new ValidationError('Attachment path is invalid.');
+          }
+          if (pathToDelete) await attachmentStore.delete({ path: pathToDelete });
+          return response(204, {}, requestId, cors);
+        }
+
         return errorResponse(405, 'METHOD_NOT_ALLOWED', 'Method not allowed.', requestId, cors);
       }
 

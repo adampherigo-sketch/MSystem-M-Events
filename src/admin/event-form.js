@@ -1,3 +1,6 @@
+import { VALID_ATTACHMENT_TYPES } from '../core/event-model.js';
+import { MAX_ATTACHMENT_SIZE, validateAttachmentFile } from '../data/event-attachment-upload-service.js';
+
 export function populateEventForm(form, event = {}) {
   const values = event || {};
 
@@ -9,6 +12,7 @@ export function populateEventForm(form, event = {}) {
   form.elements.category.value = values.category || '';
   form.elements.registrationUrl.value = values.registrationUrl || '';
   form.elements.status.value = values.status || 'draft';
+  form.dataset.attachment = JSON.stringify(values.attachment || null);
 
   // Parse and populate date/time fields
   if (values.start) {
@@ -79,7 +83,10 @@ export function readEventForm(form) {
     },
     category: category || defaultCategory,
     registrationUrl: String(formData.get('registrationUrl') || '').trim(),
-    status: String(formData.get('status') || 'draft')
+    status: String(formData.get('status') || 'draft'),
+    attachment: form.dataset.attachment ? JSON.parse(form.dataset.attachment) : null,
+    attachmentFile: form._attachmentFile || null,
+    attachmentRemoved: form.dataset.attachmentRemoved === 'true'
   };
 }
 
@@ -88,6 +95,8 @@ export function createEventForm({ event = null, initialStartDate = '', onSubmit,
   form.className = 'event-form';
   form.dataset.mode = event ? 'edit' : 'add';
   form.dataset.unsavedChanges = 'false';
+  form.dataset.attachment = JSON.stringify(event?.attachment || null);
+  form.dataset.attachmentRemoved = 'false';
   
   const defaultCategory = 'General';
   
@@ -175,6 +184,15 @@ export function createEventForm({ event = null, initialStartDate = '', onSubmit,
         <input name="registrationUrl" type="url" placeholder="https://..." />
         <span class="form-error" data-field="registrationUrl" hidden></span>
       </label>
+
+      <label class="full-width">
+        <span>Event Poster / Attachment</span>
+        <input name="attachment" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" />
+        <small>JPEG, PNG, WebP, or PDF up to ${MAX_ATTACHMENT_SIZE / (1024 * 1024)} MB.</small>
+        <span class="attachment-name" data-attachment-name>${event?.attachment ? `Current file: ${event.attachment.name}` : 'No file selected'}</span>
+        ${event?.attachment ? '<label class="checkbox-row"><input name="removeAttachment" type="checkbox" /> <span>Remove existing attachment</span></label>' : ''}
+        <span class="form-error" data-field="attachment" hidden></span>
+      </label>
     </div>
 
     <div class="form-actions">
@@ -195,6 +213,9 @@ export function createEventForm({ event = null, initialStartDate = '', onSubmit,
 
   // Handle time control visibility based on all-day checkbox
   const allDayCheckbox = form.querySelector('input[name="allDay"]');
+  const attachmentInput = form.querySelector('input[name="attachment"]');
+  const attachmentName = form.querySelector('[data-attachment-name]');
+  const removeAttachment = form.querySelector('input[name="removeAttachment"]');
   const startTimeControl = form.querySelector('.start-time-control');
   const endTimeControl = form.querySelector('.end-time-control');
 
@@ -212,6 +233,38 @@ export function createEventForm({ event = null, initialStartDate = '', onSubmit,
   allDayCheckbox.addEventListener('change', updateTimeControlsVisibility);
   updateTimeControlsVisibility();
 
+  attachmentInput.addEventListener('change', () => {
+    const file = attachmentInput.files?.[0] || null;
+    const errorElement = form.querySelector('[data-field="attachment"]');
+    const message = file ? validateAttachmentFile(file) : '';
+    form._attachmentFile = message ? null : file;
+    if (message) {
+      attachmentInput.value = '';
+      attachmentName.textContent = 'No file selected';
+      errorElement.textContent = message;
+      errorElement.hidden = false;
+      return;
+    }
+
+    errorElement.hidden = true;
+    attachmentName.textContent = file ? `Selected file: ${file.name}` : 'No file selected';
+    if (removeAttachment && file) {
+      removeAttachment.checked = false;
+      form.dataset.attachmentRemoved = 'false';
+    }
+  });
+
+  removeAttachment?.addEventListener('change', () => {
+    form.dataset.attachmentRemoved = String(removeAttachment.checked);
+    if (removeAttachment.checked) {
+      attachmentInput.value = '';
+      form._attachmentFile = null;
+      attachmentName.textContent = 'Existing attachment will be removed';
+    } else {
+      attachmentName.textContent = event?.attachment ? `Current file: ${event.attachment.name}` : 'No file selected';
+    }
+  });
+
   // Form change tracking for unsaved changes warning
   form.addEventListener('change', () => {
     form.dataset.unsavedChanges = 'true';
@@ -228,6 +281,7 @@ export function createEventForm({ event = null, initialStartDate = '', onSubmit,
     const startDate = form.querySelector('input[name="startDate"]').value;
     const endDate = form.querySelector('input[name="endDate"]').value;
     const registrationUrl = form.querySelector('input[name="registrationUrl"]').value.trim();
+    const attachment = form._attachmentFile;
 
     // Clear previous errors
     form.querySelectorAll('.form-error').forEach(el => el.hidden = true);
@@ -261,6 +315,13 @@ export function createEventForm({ event = null, initialStartDate = '', onSubmit,
 
     if (registrationUrl && !registrationUrl.match(/^https?:\/\/.+/)) {
       errors.registrationUrl = 'URL must start with http:// or https://';
+    }
+
+    if (attachment) {
+      const attachmentError = validateAttachmentFile(attachment);
+      if (attachmentError) {
+        errors.attachment = attachmentError;
+      }
     }
 
     // Display errors

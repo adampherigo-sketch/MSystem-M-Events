@@ -42,6 +42,24 @@ function escapeHtml(value) {
     .replaceAll("'", '&#039;');
 }
 
+function safeAttachment(attachment) {
+  if (!attachment || typeof attachment !== 'object') {
+    return null;
+  }
+
+  const type = String(attachment.type || '').toLowerCase();
+  const url = String(attachment.url || '');
+  if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(type) || !/^https?:\/\/.+/.test(url)) {
+    return null;
+  }
+
+  return {
+    name: String(attachment.name || 'Event attachment').replace(/[\\/]/g, '_'),
+    type,
+    url
+  };
+}
+
 function isMultiDay(event) {
   if (!event.start || !event.end) {
     return false;
@@ -732,6 +750,18 @@ class MEventsCalendar extends HTMLElement {
 
     detail.hidden = false;
 
+    const attachment = safeAttachment(event.attachment);
+    const attachmentMarkup = attachment?.type.startsWith('image/')
+      ? `
+          <a class="event-attachment event-attachment--image" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer">
+            <img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.name)}" loading="lazy" />
+            <span>Open ${escapeHtml(attachment.name)}</span>
+          </a>
+        `
+      : attachment?.type === 'application/pdf'
+        ? `<a class="event-attachment-link" href="${escapeHtml(attachment.url)}" target="_blank" rel="noopener noreferrer">View Event Attachment</a>`
+        : '';
+
     detail.innerHTML = `
       <button
         class="detail-close"
@@ -765,6 +795,8 @@ class MEventsCalendar extends HTMLElement {
           ? `<p>${escapeHtml(event.description)}</p>`
           : ''
       }
+
+      ${attachmentMarkup}
 
       ${
         event.registrationUrl

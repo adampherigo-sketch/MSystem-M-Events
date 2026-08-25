@@ -1,4 +1,4 @@
-import { normalizeEvent, VALID_STATUSES, validateEvent } from '../src/core/event-model.js';
+import { normalizeEvent, VALID_ATTACHMENT_TYPES, VALID_STATUSES, validateEvent } from '../src/core/event-model.js';
 import { NotFoundError, ValidationError } from './errors.mjs';
 
 function validate(event) {
@@ -23,6 +23,16 @@ function assertInput(input, { partial = false } = {}) {
 
   if (input.location !== undefined && (!input.location || typeof input.location !== 'object' || Array.isArray(input.location))) {
     throw new ValidationError('Event location must be an object.');
+  }
+
+  if (input.attachment !== undefined && input.attachment !== null) {
+    if (!input.attachment || typeof input.attachment !== 'object' || Array.isArray(input.attachment)) {
+      throw new ValidationError('Event attachment must be an object or null.');
+    }
+
+    if (!input.attachment.name || !VALID_ATTACHMENT_TYPES.has(input.attachment.type) || !/^https?:\/\/.+/.test(input.attachment.url || '')) {
+      throw new ValidationError('Event attachment metadata is invalid.');
+    }
   }
 }
 
@@ -80,16 +90,28 @@ export class EventService {
     const events = await this.repository.getEvents(tenantId);
     return events
       .filter((event) => event.status === 'published')
-      .map(({ id, title, description, start, end, allDay, location, category, registrationUrl }) => ({
-        id,
-        title,
-        description,
-        start,
-        end,
-        allDay,
-        location,
-        category,
-        registrationUrl
-      }));
+      .map(({ id, title, description, start, end, allDay, location, category, registrationUrl, attachment }) => {
+        const publicEvent = {
+          id,
+          title,
+          description,
+          start,
+          end,
+          allDay,
+          location,
+          category,
+          registrationUrl
+        };
+
+        if (attachment) {
+          publicEvent.attachment = {
+            name: attachment.name,
+            type: attachment.type,
+            url: attachment.url
+          };
+        }
+
+        return publicEvent;
+      });
   }
 }

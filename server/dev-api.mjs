@@ -4,7 +4,9 @@ import { getServerConfig } from './config.mjs';
 import { EventService } from './event-service.mjs';
 import { createApiRouter } from './api-router.mjs';
 import { AuthService } from './auth/auth-service.mjs';
+import { SupabaseTokenAuth } from './auth/supabase-token-auth.mjs';
 import { createPersistence } from './persistence-factory.mjs';
+import { SupabaseEventAttachmentStore } from './storage/event-attachments.mjs';
 
 const config = getServerConfig();
 const persistence = createPersistence(config);
@@ -16,12 +18,24 @@ const authService = new AuthService({
   tenantId: config.adminTenantId,
   ttlMs: config.sessionTtlMs
 });
+const attachmentStore = new SupabaseEventAttachmentStore({
+  url: config.supabaseUrl,
+  serviceRoleKey: config.supabaseServiceRoleKey,
+  bucket: config.supabaseAttachmentsBucket
+});
+const supabaseTokenAuth = new SupabaseTokenAuth({
+  url: config.supabaseUrl,
+  publishableKey: config.supabasePublishableKey,
+  tenantRepository
+});
 const route = createApiRouter({
   service,
   bodyLimit: config.bodyLimit,
   adminOrigins: config.adminOrigins,
   authService,
-  tenantRepository
+  tenantRepository,
+  attachmentStore,
+  supabaseTokenAuth
 });
 
 if (persistence.store) await persistence.store.read();

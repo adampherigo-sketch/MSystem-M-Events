@@ -1,5 +1,5 @@
 function toPublicEvent(event) {
-  return {
+  const publicEvent = {
     id: event.id,
     title: event.title,
     description: event.description,
@@ -10,6 +10,16 @@ function toPublicEvent(event) {
     category: event.category,
     registrationUrl: event.registrationUrl
   };
+
+  if (event.attachment) {
+    publicEvent.attachment = {
+      name: event.attachment.name,
+      type: event.attachment.type,
+      url: event.attachment.url
+    };
+  }
+
+  return publicEvent;
 }
 
 export function projectPublicEvents(events, { allowStatusless = false } = {}) {

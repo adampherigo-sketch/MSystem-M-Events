@@ -64,6 +64,10 @@ export function getServerConfig(env = process.env) {
     sessionTtlMs: durationMilliseconds(env.M_EVENTS_SESSION_TTL, 8 * 60 * 60),
     storageDriver,
     databaseUrl: env.M_EVENTS_DATABASE_URL || '',
-    testDatabaseUrl: env.M_EVENTS_TEST_DATABASE_URL || ''
+    testDatabaseUrl: env.M_EVENTS_TEST_DATABASE_URL || '',
+    supabaseUrl: env.M_EVENTS_SUPABASE_URL || '',
+    supabasePublishableKey: env.M_EVENTS_SUPABASE_PUBLISHABLE_KEY || '',
+    supabaseServiceRoleKey: env.M_EVENTS_SUPABASE_SERVICE_ROLE_KEY || '',
+    supabaseAttachmentsBucket: env.M_EVENTS_SUPABASE_ATTACHMENTS_BUCKET || 'event-attachments'
   };
 }

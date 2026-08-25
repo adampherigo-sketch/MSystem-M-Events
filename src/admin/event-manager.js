@@ -10,6 +10,7 @@ import { HttpAuthClient } from '../data/http-auth-client.js';
 import { SupabaseAuthClient } from '../data/supabase-auth-client.js';
 import { SupabaseEventProvider } from '../data/supabase-event-provider.js';
 import { getDevelopmentRuntimeConfig } from '../data/runtime-config.js';
+import { createHttpEventAttachmentService } from '../data/event-attachment-upload-service.js';
 import { createEventForm } from './event-form.js';
 import {
   createAdminCalendar,
@@ -42,6 +43,10 @@ const state = {
 let adminCalendar = null;
 const runtimeConfig = getDevelopmentRuntimeConfig();
 const config = globalThis.M_EVENTS_CONFIG || {};
+const adminApi = runtimeConfig.adminApi || config.adminApi || '';
+const attachmentUploadService = adminApi
+  ? createHttpEventAttachmentService({ baseUrl: adminApi, getAccessToken: () => authClient?.getAccessToken() })
+  : null;
 const isSupabaseMode = Boolean(config.supabaseUrl && config.supabasePublishableKey);
 let authClient = null;
 const managerPage = document.querySelector('.event-manager-page');
@@ -413,11 +418,29 @@ async function handleFormSubmit(payload, eventToEdit = null) {
   }
 
   try {
+    const attachmentFile = payload.attachmentFile;
+    const attachmentBefore = eventToEdit?.attachment || null;
+    delete payload.attachmentFile;
+    if (payload.attachmentRemoved) {
+      payload.attachment = null;
+    }
+    delete payload.attachmentRemoved;
+
     if (eventToEdit) {
     // Editing existing event
     const updateResult = await updateEvent(eventToEdit, payload);
     
     if (updateResult.ok) {
+      if (attachmentFile) {
+        if (!attachmentUploadService) throw new Error('Attachment uploads are not configured.');
+        const attachment = await attachmentUploadService.uploadAttachment({ eventId: eventToEdit.id, file: attachmentFile });
+        const attachmentResult = await updateEvent(eventToEdit.id, { attachment });
+        if (!attachmentResult.ok) throw new Error('Unable to save the event attachment.');
+        if (attachmentBefore?.path) await attachmentUploadService.deleteAttachment(eventToEdit.id, attachmentBefore.path);
+      }
+      if (payload.attachment === null && attachmentBefore?.path && attachmentUploadService) {
+        await attachmentUploadService.deleteAttachment(eventToEdit.id, attachmentBefore.path);
+      }
       showToast('Event updated successfully', 'success');
       closePanel();
       await renderAll();
@@ -430,6 +453,15 @@ async function handleFormSubmit(payload, eventToEdit = null) {
     const createResult = await createEvent(payload);
     
     if (createResult.ok) {
+      if (attachmentFile) {
+        if (!attachmentUploadService) throw new Error('Attachment uploads are not configured.');
+        const attachment = await attachmentUploadService.uploadAttachment({ eventId: createResult.event.id, file: attachmentFile });
+        const attachmentResult = await updateEvent(createResult.event.id, { attachment });
+        if (!attachmentResult.ok) {
+          await attachmentUploadService.deleteAttachment(createResult.event.id, attachment.path);
+          throw new Error('Unable to save the event attachment.');
+        }
+      }
       showToast('Event created successfully', 'success');
       closePanel();
       await renderAll();
