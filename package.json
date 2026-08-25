@@ -4,6 +4,12 @@
   "type": "module",
   "scripts": {
     "dev:api": "node server/dev-api.mjs",
-    "test:server": "node tests/server/file-store.test.mjs && node tests/server/p2.3.test.mjs && node tests/server/auth.test.mjs && node tests/server/tenant.test.mjs && node tests/server/migration.test.mjs"
+    "test:server": "node tests/server/file-store.test.mjs && node tests/server/p2.3.test.mjs && node tests/server/auth.test.mjs && node tests/server/tenant.test.mjs && node tests/server/migration.test.mjs",
+    "db:migrate": "node server/db/migrate.mjs",
+    "db:import-json": "node server/db/import-json.mjs",
+    "test:postgres": "node tests/server/postgres.test.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.0"
   }
 }

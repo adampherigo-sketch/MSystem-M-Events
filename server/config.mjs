@@ -39,6 +39,19 @@ export function getServerConfig(env = process.env) {
     throw new Error('M_EVENTS_HOST must not default to 0.0.0.0 for the unauthenticated development API.');
   }
 
+  const storageDriver = env.M_EVENTS_STORAGE_DRIVER || 'json';
+  if (!['json', 'postgres'].includes(storageDriver)) {
+    throw new Error('M_EVENTS_STORAGE_DRIVER must be json or postgres.');
+  }
+
+  if (storageDriver === 'postgres' && !env.M_EVENTS_DATABASE_URL) {
+    throw new Error('M_EVENTS_DATABASE_URL is required for PostgreSQL storage.');
+  }
+
+  if (storageDriver === 'postgres' && !env.M_EVENTS_ADMIN_TENANT_ID) {
+    throw new Error('M_EVENTS_ADMIN_TENANT_ID is required for PostgreSQL storage.');
+  }
+
   return {
     host,
     port: positiveInteger(env.M_EVENTS_PORT, 8787, 'M_EVENTS_PORT'),
@@ -48,6 +61,9 @@ export function getServerConfig(env = process.env) {
     adminUsername: env.M_EVENTS_ADMIN_USERNAME || '',
     adminPassword: env.M_EVENTS_ADMIN_PASSWORD || '',
     adminTenantId: env.M_EVENTS_ADMIN_TENANT_ID || '',
-    sessionTtlMs: durationMilliseconds(env.M_EVENTS_SESSION_TTL, 8 * 60 * 60)
+    sessionTtlMs: durationMilliseconds(env.M_EVENTS_SESSION_TTL, 8 * 60 * 60),
+    storageDriver,
+    databaseUrl: env.M_EVENTS_DATABASE_URL || '',
+    testDatabaseUrl: env.M_EVENTS_TEST_DATABASE_URL || ''
   };
 }

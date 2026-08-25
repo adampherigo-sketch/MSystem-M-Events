@@ -538,12 +538,15 @@ button {
 #event-panel {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
   padding: 20px;
   background: rgba(15, 23, 42, 0.34);
   z-index: 30;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 #event-panel[hidden] {
@@ -553,6 +556,7 @@ button {
 #event-panel > * {
   max-width: 760px;
   width: 100%;
+  margin: 20px auto;
 }
 
 .panel-header {
@@ -595,8 +599,10 @@ button {
   border: 1px solid var(--line);
   border-radius: 0 0 18px 18px;
   padding: 20px;
-  max-height: calc(100vh - 150px);
+  max-height: calc(100dvh - 120px);
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .form-grid {
@@ -833,10 +839,15 @@ button {
 
   #event-panel {
     align-content: start;
+    padding: 12px;
+  }
+
+  #event-panel > * {
+    margin: 12px auto;
   }
 
   .event-form {
-    max-height: none;
+    max-height: calc(100dvh - 24px);
   }
 
   .admin-calendar-toolbar {
