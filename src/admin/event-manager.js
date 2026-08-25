@@ -370,6 +370,9 @@ function openPanel(event = null, initialStartDate = '') {
 
   panel.hidden = false;
 
+  const shell = document.createElement('div');
+  shell.className = 'panel-shell';
+
   const heading = document.createElement('div');
   heading.className = 'panel-header';
   heading.innerHTML = `
@@ -387,9 +390,11 @@ function openPanel(event = null, initialStartDate = '') {
     onCancel: closePanel
   });
 
+  shell.appendChild(heading);
+  shell.appendChild(form);
+
   panel.innerHTML = '';
-  panel.appendChild(heading);
-  panel.appendChild(form);
+  panel.appendChild(shell);
 
   const closeButton = panel.querySelector('[data-action="close-panel"]');
   if (closeButton) {
