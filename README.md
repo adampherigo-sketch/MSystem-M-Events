@@ -147,6 +147,55 @@ M_EVENTS_DATA_FILE=/path/to/events.json node server/migrate-data.mjs --tenant-id
 
 The migration assigns existing events to the supplied tenant, preserves event IDs and `createdAt`, and writes a pre-migration backup. No tenant switcher or tenant management API is included.
 
+## P2.6 Production Persistence Foundation
+
+P2.6 adds a persistence driver boundary without changing the EventService, API router, authentication, tenant isolation, or public projection:
+
+```text
+API → EventService → Repository Contract → JSON or PostgreSQL
+```
+
+JSON remains the default:
+
+```bash
+M_EVENTS_STORAGE_DRIVER=json node server/dev-api.mjs
+```
+
+PostgreSQL mode is explicit and never silently falls back to JSON:
+
+```bash
+M_EVENTS_STORAGE_DRIVER=postgres \
+M_EVENTS_DATABASE_URL='<DATABASE_URL>' \
+M_EVENTS_ADMIN_TENANT_ID=tenant_pilot \
+node server/dev-api.mjs
+```
+
+Run the SQL migrations with:
+
+```bash
+npm run db:migrate
+```
+
+PostgreSQL mode requires a pre-existing database URL and a fixed `M_EVENTS_ADMIN_TENANT_ID`. It uses a pooled client and the schema in `server/db/migrations/001_initial_schema.sql`. The schema stores current date/time values as text to preserve existing date-only all-day semantics and timed local values without introducing a timezone conversion in this milestone.
+
+To deliberately import a version-2 tenant-aware JSON store, use PostgreSQL mode and an explicit source file:
+
+```bash
+M_EVENTS_STORAGE_DRIVER=postgres \
+M_EVENTS_DATABASE_URL='<DATABASE_URL>' \
+npm run db:import-json -- --file=/path/to/v2-events.json --dry-run
+```
+
+Remove `--dry-run` only after reviewing the counts. Imports are transaction-based, preserve IDs, timestamps, statuses, and tenant ownership, and abort on database conflicts. Version-1 JSON must first use the existing explicit v1-to-v2 migration. Source JSON is never removed automatically.
+
+PostgreSQL integration tests are opt-in and refuse to use `M_EVENTS_DATABASE_URL`:
+
+```bash
+M_EVENTS_TEST_DATABASE_URL='<DEDICATED_TEST_DATABASE_URL>' npm run test:postgres
+```
+
+If `M_EVENTS_TEST_DATABASE_URL` is absent, the live PostgreSQL test is reported as not run. No cloud database or production persistence service is configured by this project.
+
 ## P2.3 API Hardening
 
 The development server now separates transport, domain logic, persistence, and file storage:

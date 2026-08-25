@@ -48,7 +48,7 @@ export class EventService {
     assertInput(input);
     const event = normalizeEvent({ ...input, ...(tenantId ? { tenantId } : {}) });
     validate(event);
-    return this.repository.createEvent(event);
+    return this.repository.createEvent(tenantId, event);
   }
 
   async updateEvent(tenantId, id, patch) {
