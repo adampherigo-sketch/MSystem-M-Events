@@ -117,6 +117,23 @@ The login UI is available through the remote manager flow. Sessions are held in 
 
 Authentication protects `/api/events` and leaves `/api/health` and `/api/public/events` publicly readable. Remote admin requests use credentialed CORS with explicit configured origins and mutation Origin checks. The public feed remains credential-free and wildcard-CORS. P2.4 has no signup, password reset, multi-user roles, tenant isolation, or production authentication provider.
 
+## Event attachments
+
+Event attachments use the authenticated M-Events API and Supabase Storage. Set `M_EVENTS_CONFIG.adminApi` in the browser configuration to the API URL; the browser must never receive the Storage service-role key.
+
+The Netlify deployment adapter is `netlify/functions/api.mjs`, with `/api/*` rewritten to the function. Netlify Functions currently impose a platform request payload limit below the application’s 10 MB attachment limit, so uploads above that platform limit cannot be accepted through this adapter. Supporting the full 10 MB limit requires a direct-to-Supabase signed-upload flow or another upload-capable service.
+
+Configure the server with:
+
+```bash
+M_EVENTS_SUPABASE_URL=https://your-project.supabase.co
+M_EVENTS_SUPABASE_PUBLISHABLE_KEY=your-server-side-publishable-key
+M_EVENTS_SUPABASE_SERVICE_ROLE_KEY=your-server-only-service-role-key
+M_EVENTS_SUPABASE_ATTACHMENTS_BUCKET=event-attachments
+```
+
+Run the database migrations and create the bucket with public read access, or replace the public URL implementation with a reviewed signed-URL flow. The API accepts one JPEG, PNG, WebP, or PDF attachment up to 10 MB and stores it under a generated tenant/event-scoped object path. Service-role credentials must only exist in the server environment.
+
 ## P2.5 Client/Tenant Isolation
 
 Tenant isolation applies to remote/server mode. A tenant represents one client installation and has only an ID, name, slug, and timestamps. Every version-2 remote event carries a server-assigned `tenantId`; the authenticated session supplies the tenant context. The browser cannot select or spoof a tenant with a query parameter, header, or request body.

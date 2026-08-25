@@ -5,6 +5,29 @@ export const VALID_STATUSES = new Set([
   'archived'
 ]);
 
+export const VALID_ATTACHMENT_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf'
+]);
+
+function normalizeAttachment(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return null;
+  }
+
+  const name = String(input.name || '').trim().replace(/[\\/]/g, '_');
+  const type = String(input.type || '').trim().toLowerCase();
+  const url = String(input.url || '').trim();
+
+  if (!name || !VALID_ATTACHMENT_TYPES.has(type) || !/^https?:\/\/.+/.test(url)) {
+    return null;
+  }
+
+  return { name, type, url };
+}
+
 function makeId() {
   if (globalThis.crypto?.randomUUID) {
     return `evt_${globalThis.crypto.randomUUID()}`;
@@ -38,6 +61,7 @@ export function normalizeEvent(input = {}) {
 
     category: String(input.category || '').trim(),
     registrationUrl: String(input.registrationUrl || '').trim(),
+    attachment: normalizeAttachment(input.attachment),
 
     status,
 
@@ -66,6 +90,16 @@ export function validateEvent(event) {
 
   if (event.registrationUrl && !/^https?:\/\/.+/.test(event.registrationUrl)) {
     errors.push('Registration URL must start with http:// or https://.');
+  }
+
+  if (event.attachment) {
+    if (!event.attachment.name || !VALID_ATTACHMENT_TYPES.has(event.attachment.type)) {
+      errors.push('Event attachment type is invalid.');
+    }
+
+    if (!/^https?:\/\/.+/.test(event.attachment.url || '')) {
+      errors.push('Event attachment URL is invalid.');
+    }
   }
 
   if (event.end && new Date(event.end) < new Date(event.start)) {

@@ -39,6 +39,7 @@ export function eventFromSupabase(row) {
     },
     category: row.category,
     registrationUrl: row.registration_url,
+    attachment: row.attachment,
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -62,6 +63,7 @@ export function eventToSupabase(event) {
     location_address: toNullable(source.location?.address ?? null),
     category: toNullable(source.category ?? null),
     registration_url: toNullable(source.registrationUrl ?? null),
+    attachment: source.attachment || null,
     status: source.status ?? 'draft',
     published_at: toNullable(source.publishedAt ?? null)
   };
