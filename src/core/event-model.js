@@ -25,7 +25,20 @@ function normalizeAttachment(input) {
     return null;
   }
 
-  return { name, type, url };
+  const attachment = { name, type, url };
+
+  // Preserve the storage-object metadata when the caller supplied it. `path` is
+  // what the attachment service needs to delete a replaced/removed file; public
+  // projections (public-event-source, event-service.getPublicEvents) already
+  // strip everything except name/type/url, so this is never exposed publicly.
+  if (input.path) {
+    attachment.path = String(input.path);
+  }
+  if (Number.isFinite(input.size)) {
+    attachment.size = Number(input.size);
+  }
+
+  return attachment;
 }
 
 function makeId() {

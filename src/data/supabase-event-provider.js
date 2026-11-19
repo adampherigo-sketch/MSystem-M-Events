@@ -28,6 +28,38 @@ function readSingleRow(payload) {
   return payload && typeof payload === 'object' ? payload : null;
 }
 
+// PostgREST returns a JSON body ({ message, details, hint, code }) on failure.
+// Keep that detail attached to the error and log it for debugging, but never
+// put it in front of end users (callers surface a generic message).
+function describeSupabaseError(payload) {
+  if (payload && typeof payload === 'object') {
+    return [payload.message, payload.details, payload.hint, payload.code]
+      .filter(Boolean)
+      .join(' · ');
+  }
+
+  return typeof payload === 'string' ? payload : '';
+}
+
+function supabaseRequestError(status, payload, path, method) {
+  const detail = describeSupabaseError(payload);
+
+  if (globalThis.console && typeof globalThis.console.error === 'function') {
+    globalThis.console.error('[M-Events] Supabase REST request failed', {
+      method: method || 'GET',
+      path: String(path),
+      status,
+      detail: detail || null
+    });
+  }
+
+  const error = new Error(`Supabase event request failed (HTTP ${status}).`);
+  error.expected = true;
+  error.status = status;
+  error.detail = detail;
+  return error;
+}
+
 export class SupabaseEventProvider {
   constructor({
     url,
@@ -104,12 +136,14 @@ export class SupabaseEventProvider {
         try {
           payload = JSON.parse(text);
         } catch {
-          throw new Error('Supabase event response was invalid.');
+          const invalid = new Error('Supabase event response was invalid.');
+          invalid.expected = true;
+          throw invalid;
         }
       }
 
       if (!response.ok) {
-        throw new Error('Supabase event request failed.');
+        throw supabaseRequestError(response.status, payload, path, options.method);
       }
 
       return payload;
@@ -118,10 +152,7 @@ export class SupabaseEventProvider {
         throw new Error('Supabase event request timed out.');
       }
 
-      if (
-        error.message === 'Supabase event response was invalid.' ||
-        error.message === 'Supabase event request failed.'
-      ) {
+      if (error.expected) {
         throw error;
       }
 
