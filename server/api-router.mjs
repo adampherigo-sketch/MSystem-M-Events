@@ -121,7 +121,7 @@ async function requireAttachmentAuthentication(authService, supabaseTokenAuth, r
   return requireAuthentication(authService, request);
 }
 
-export function createApiRouter({ service, bodyLimit, adminOrigins, authService, tenantRepository = null, attachmentStore = null, supabaseTokenAuth = null }) {
+export function createApiRouter({ service, bodyLimit, adminOrigins, authService, tenantRepository = null, attachmentStore = null, supabaseTokenAuth = null, supabaseEventLookup = null }) {
   return async function route(request, requestId = randomUUID()) {
     const url = new URL(request.url, 'http://127.0.0.1');
     const path = url.pathname;
@@ -206,7 +206,12 @@ export function createApiRouter({ service, bodyLimit, adminOrigins, authService,
         const id = decodeURIComponent(attachmentMatch[1]);
         const session = await requireAttachmentAuthentication(authService, supabaseTokenAuth, request);
         validateMutationOrigin(request, adminOrigins);
-        const event = await service.getEvent(session.tenantId || '', id);
+        // Supabase-authenticated production requests verify the event against the
+        // Supabase events table through the caller's JWT (RLS stays in force).
+        // The development cookie session keeps using the local repository.
+        const event = supabaseEventLookup?.configured && session.accessToken
+          ? await supabaseEventLookup.getEvent({ tenantId: session.tenantId || '', id, accessToken: session.accessToken })
+          : await service.getEvent(session.tenantId || '', id);
         if (!attachmentStore) throw new StorageError();
 
         if (request.method === 'POST') {

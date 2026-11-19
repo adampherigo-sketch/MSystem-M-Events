@@ -1,6 +1,44 @@
 import { VALID_ATTACHMENT_TYPES } from '../core/event-model.js';
 import { MAX_ATTACHMENT_SIZE, validateAttachmentFile } from '../data/event-attachment-upload-service.js';
 
+/**
+ * Split a stored event date value into the `date` / `time` strings the form
+ * inputs expect.
+ *
+ * The rest of M-Events treats stored values as naive *local* wall-clock strings
+ * (e.g. "2026-09-10T15:00" or, for all-day events, "2026-09-10"). The form must
+ * read them back the same way, otherwise a timed event drifts every edit:
+ * deriving the date from `toISOString()` (UTC) while deriving the time from
+ * `getHours()` (local) puts the two fields on different calendar days whenever
+ * the local offset crosses midnight.
+ *
+ * - Date-only values are returned verbatim (parsing them as a Date would treat
+ *   them as UTC midnight and shift the day in non-UTC timezones).
+ * - Everything else is parsed once, and BOTH the date and the time are taken
+ *   from the same local reference so the value round-trips unchanged.
+ */
+export function splitDateTimeValue(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) {
+    return { date: '', time: '' };
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    return { date: raw, time: '' };
+  }
+
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) {
+    return { date: '', time: '' };
+  }
+
+  const pad = (input) => String(input).padStart(2, '0');
+  return {
+    date: `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`,
+    time: `${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`
+  };
+}
+
 export function populateEventForm(form, event = {}) {
   const values = event || {};
 
@@ -14,28 +52,25 @@ export function populateEventForm(form, event = {}) {
   form.elements.status.value = values.status || 'draft';
   form.dataset.attachment = JSON.stringify(values.attachment || null);
 
-  // Parse and populate date/time fields
+  // Parse and populate date/time fields. Stored values are naive local strings,
+  // so both parts are read from the same local reference (see splitDateTimeValue).
   if (values.start) {
-    const startDate = new Date(values.start);
-    const dateStr = startDate.toISOString().split('T')[0];
-    form.elements.startDate.value = dateStr;
-
-    if (!values.allDay) {
-      const hours = String(startDate.getHours()).padStart(2, '0');
-      const minutes = String(startDate.getMinutes()).padStart(2, '0');
-      form.elements.startTime.value = `${hours}:${minutes}`;
+    const { date, time } = splitDateTimeValue(values.start);
+    if (date) {
+      form.elements.startDate.value = date;
+    }
+    if (!values.allDay && time) {
+      form.elements.startTime.value = time;
     }
   }
 
   if (values.end) {
-    const endDate = new Date(values.end);
-    const dateStr = endDate.toISOString().split('T')[0];
-    form.elements.endDate.value = dateStr;
-
-    if (!values.allDay) {
-      const hours = String(endDate.getHours()).padStart(2, '0');
-      const minutes = String(endDate.getMinutes()).padStart(2, '0');
-      form.elements.endTime.value = `${hours}:${minutes}`;
+    const { date, time } = splitDateTimeValue(values.end);
+    if (date) {
+      form.elements.endDate.value = date;
+    }
+    if (!values.allDay && time) {
+      form.elements.endTime.value = time;
     }
   }
 }

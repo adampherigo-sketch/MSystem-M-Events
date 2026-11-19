@@ -7,6 +7,7 @@ import { AuthService } from '../../server/auth/auth-service.mjs';
 import { SupabaseTokenAuth } from '../../server/auth/supabase-token-auth.mjs';
 import { createPersistence } from '../../server/persistence-factory.mjs';
 import { SupabaseEventAttachmentStore } from '../../server/storage/event-attachments.mjs';
+import { SupabaseEventLookup } from '../../server/supabase-event-lookup.mjs';
 
 const config = getServerConfig(process.env);
 const persistence = createPersistence(config);
@@ -28,6 +29,13 @@ const supabaseTokenAuth = new SupabaseTokenAuth({
   publishableKey: config.supabasePublishableKey,
   tenantRepository
 });
+// Verifies Supabase-authenticated attachment requests against the Supabase
+// events table. Uses the anon/publishable key + caller JWT only — never the
+// Storage service-role key.
+const supabaseEventLookup = new SupabaseEventLookup({
+  url: config.supabaseUrl,
+  publishableKey: config.supabasePublishableKey
+});
 const route = createApiRouter({
   service,
   bodyLimit: config.bodyLimit,
@@ -35,7 +43,8 @@ const route = createApiRouter({
   authService,
   tenantRepository,
   attachmentStore,
-  supabaseTokenAuth
+  supabaseTokenAuth,
+  supabaseEventLookup
 });
 
 function requestPath(path) {

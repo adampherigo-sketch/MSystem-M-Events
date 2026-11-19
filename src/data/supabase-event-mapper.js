@@ -1,4 +1,5 @@
 import { normalizeEvent } from '../core/event-model.js';
+import { fromStorageTimestamp, toStorageTimestamp } from './civil-time.js';
 
 function toEmptyString(value) {
   return value == null ? '' : String(value);
@@ -25,14 +26,18 @@ export function eventFromSupabase(row) {
     throw new TypeError('Supabase event row must be an object.');
   }
 
+  const allDay = toBoolean(row.all_day);
+
   const event = normalizeEvent({
     id: row.id,
     tenantId: row.tenant_id,
     title: row.title,
     description: row.description,
-    start: row.start_at,
-    end: row.end_at ?? '',
-    allDay: toBoolean(row.all_day),
+    // Supabase stores these as timestamptz; decode back to the floating civil
+    // string the rest of M-Events uses (see civil-time.js).
+    start: fromStorageTimestamp(row.start_at, { allDay }),
+    end: fromStorageTimestamp(row.end_at, { allDay }),
+    allDay,
     location: {
       name: toEmptyString(row.location_name),
       address: toEmptyString(row.location_address)
@@ -56,8 +61,10 @@ export function eventToSupabase(event) {
     tenant_id: source.tenantId || 'pma-consulting',
     title: source.title ?? '',
     description: toNullable(source.description ?? null),
-    start_at: toNullable(source.start ?? null),
-    end_at: toNullable(source.end ?? null),
+    // Anchor the civil wall-clock to UTC so the timestamptz column round-trips
+    // the exact date/time without drift (see civil-time.js).
+    start_at: toStorageTimestamp(source.start ?? null),
+    end_at: toStorageTimestamp(source.end ?? null),
     all_day: Boolean(source.allDay),
     location_name: toNullable(source.location?.name ?? null),
     location_address: toNullable(source.location?.address ?? null),

@@ -7,6 +7,7 @@ import { AuthService } from './auth/auth-service.mjs';
 import { SupabaseTokenAuth } from './auth/supabase-token-auth.mjs';
 import { createPersistence } from './persistence-factory.mjs';
 import { SupabaseEventAttachmentStore } from './storage/event-attachments.mjs';
+import { SupabaseEventLookup } from './supabase-event-lookup.mjs';
 
 const config = getServerConfig();
 const persistence = createPersistence(config);
@@ -28,6 +29,12 @@ const supabaseTokenAuth = new SupabaseTokenAuth({
   publishableKey: config.supabasePublishableKey,
   tenantRepository
 });
+// Only active when Supabase env vars are set (e.g. exercising the production
+// attachment flow locally); otherwise the router falls back to service.getEvent.
+const supabaseEventLookup = new SupabaseEventLookup({
+  url: config.supabaseUrl,
+  publishableKey: config.supabasePublishableKey
+});
 const route = createApiRouter({
   service,
   bodyLimit: config.bodyLimit,
@@ -35,7 +42,8 @@ const route = createApiRouter({
   authService,
   tenantRepository,
   attachmentStore,
-  supabaseTokenAuth
+  supabaseTokenAuth,
+  supabaseEventLookup
 });
 
 if (persistence.store) await persistence.store.read();

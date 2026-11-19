@@ -67,6 +67,15 @@ export class SupabasePublicEventSource {
       }
 
       if (!response.ok) {
+        if (globalThis.console && typeof globalThis.console.error === 'function') {
+          const detail = payload && typeof payload === 'object'
+            ? [payload.message, payload.details, payload.hint, payload.code].filter(Boolean).join(' · ')
+            : '';
+          globalThis.console.error('[M-Events] Supabase public events request failed', {
+            status: response.status,
+            detail: detail || null
+          });
+        }
         throw new Error('Supabase event request failed.');
       }
 

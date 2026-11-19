@@ -391,7 +391,7 @@ function openPanel(event = null, initialStartDate = '') {
   const form = createEventForm({
     event,
     initialStartDate,
-    onSubmit: (payload) => handleFormSubmit(payload, event?.id || null),
+    onSubmit: (payload) => handleFormSubmit(payload, event || null),
     onCancel: closePanel
   });
 
@@ -417,6 +417,10 @@ async function handleFormSubmit(payload, eventToEdit = null) {
     return;
   }
 
+  // `eventToEdit` is the full event object (or null for a new event); the
+  // repository is always addressed by its id.
+  const eventId = eventToEdit?.id ?? null;
+
   try {
     const attachmentFile = payload.attachmentFile;
     const attachmentBefore = eventToEdit?.attachment || null;
@@ -426,32 +430,35 @@ async function handleFormSubmit(payload, eventToEdit = null) {
     }
     delete payload.attachmentRemoved;
 
-    if (eventToEdit) {
+    if (eventId) {
     // Editing existing event
-    const updateResult = await updateEvent(eventToEdit, payload);
-    
+    const updateResult = await updateEvent(eventId, payload);
+
     if (updateResult.ok) {
       if (attachmentFile) {
         if (!attachmentUploadService) throw new Error('Attachment uploads are not configured.');
-        const attachment = await attachmentUploadService.uploadAttachment({ eventId: eventToEdit.id, file: attachmentFile });
-        const attachmentResult = await updateEvent(eventToEdit.id, { attachment });
-        if (!attachmentResult.ok) throw new Error('Unable to save the event attachment.');
-        if (attachmentBefore?.path) await attachmentUploadService.deleteAttachment(eventToEdit.id, attachmentBefore.path);
+        const attachment = await attachmentUploadService.uploadAttachment({ eventId, file: attachmentFile });
+        const attachmentResult = await updateEvent(eventId, { attachment });
+        if (!attachmentResult.ok) {
+          throw new Error(attachmentResult.errors?.join(', ') || 'Unable to save the event attachment.');
+        }
+        if (attachmentBefore?.path) await attachmentUploadService.deleteAttachment(eventId, attachmentBefore.path);
       }
       if (payload.attachment === null && attachmentBefore?.path && attachmentUploadService) {
-        await attachmentUploadService.deleteAttachment(eventToEdit.id, attachmentBefore.path);
+        await attachmentUploadService.deleteAttachment(eventId, attachmentBefore.path);
       }
       showToast('Event updated successfully', 'success');
       closePanel();
       await renderAll();
     } else {
       const errorMsg = updateResult.errors?.join(', ') || 'Failed to update event';
+      console.error('[M-Events] Event update rejected', updateResult.errors);
       showToast(errorMsg, 'error');
     }
     } else {
     // Creating new event
     const createResult = await createEvent(payload);
-    
+
     if (createResult.ok) {
       if (attachmentFile) {
         if (!attachmentUploadService) throw new Error('Attachment uploads are not configured.');
@@ -459,7 +466,7 @@ async function handleFormSubmit(payload, eventToEdit = null) {
         const attachmentResult = await updateEvent(createResult.event.id, { attachment });
         if (!attachmentResult.ok) {
           await attachmentUploadService.deleteAttachment(createResult.event.id, attachment.path);
-          throw new Error('Unable to save the event attachment.');
+          throw new Error(attachmentResult.errors?.join(', ') || 'Unable to save the event attachment.');
         }
       }
       showToast('Event created successfully', 'success');
@@ -467,10 +474,15 @@ async function handleFormSubmit(payload, eventToEdit = null) {
       await renderAll();
     } else {
       const errorMsg = createResult.errors?.join(', ') || 'Failed to create event';
+      console.error('[M-Events] Event create rejected', createResult.errors);
       showToast(errorMsg, 'error');
     }
     }
-  } catch {
+  } catch (error) {
+    // Keep the user-facing message generic, but surface the real failure
+    // (auth / validation / network / Supabase REST / attachment upload) so it
+    // is diagnosable from the browser console.
+    console.error('[M-Events] Unable to save the event', error);
     showToast('Unable to save the event.', 'error');
   }
 }
@@ -519,7 +531,8 @@ async function handleTableAction(event) {
         showToast(message, 'success');
         await renderAll();
       } else {
-        showToast('Failed to update event status', 'error');
+        console.error('[M-Events] Failed to update event status', updated.errors);
+        showToast(updated.errors?.join(', ') || 'Failed to update event status', 'error');
       }
     } finally {
       target.disabled = false;
@@ -557,7 +570,8 @@ async function renderAll() {
     renderSort();
     await renderEvents();
     await renderViewState();
-  } catch {
+  } catch (error) {
+    console.error('[M-Events] Unable to load events', error);
     showToast('Unable to load events.', 'error');
   }
 }
@@ -608,7 +622,10 @@ function bindEvents() {
   });
 
   document.querySelector('#event-table-body')?.addEventListener('click', (event) => {
-    void handleTableAction(event).catch(() => showToast('Unable to update the event.', 'error'));
+    void handleTableAction(event).catch((error) => {
+      console.error('[M-Events] Unable to update the event', error);
+      showToast('Unable to update the event.', 'error');
+    });
   });
 
   document.querySelector('#event-panel')?.addEventListener('click', (event) => {
