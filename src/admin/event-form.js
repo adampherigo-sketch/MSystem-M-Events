@@ -50,6 +50,11 @@ export function populateEventForm(form, event = {}) {
   form.elements.category.value = values.category || '';
   form.elements.registrationUrl.value = values.registrationUrl || '';
   form.elements.status.value = values.status || 'draft';
+  form.elements.slug.value = values.slug || '';
+  form.elements.role.value = values.role || '';
+  form.elements.lastEntry.value = values.lastEntry || '';
+  form.elements.details.value = Array.isArray(values.details) ? values.details.join('\n') : '';
+  form.elements.calendarPoster.checked = Boolean(values.calendarPoster);
   form.dataset.attachment = JSON.stringify(values.attachment || null);
 
   // Parse and populate date/time fields. Stored values are naive local strings,
@@ -119,6 +124,14 @@ export function readEventForm(form) {
     category: category || defaultCategory,
     registrationUrl: String(formData.get('registrationUrl') || '').trim(),
     status: String(formData.get('status') || 'draft'),
+    slug: String(formData.get('slug') || '').trim(),
+    role: String(formData.get('role') || '').trim(),
+    lastEntry: String(formData.get('lastEntry') || '').trim(),
+    details: String(formData.get('details') || '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean),
+    calendarPoster: formData.get('calendarPoster') === 'on',
     attachment: form.dataset.attachment ? JSON.parse(form.dataset.attachment) : null,
     attachmentFile: form._attachmentFile || null,
     attachmentRemoved: form.dataset.attachmentRemoved === 'true'
@@ -133,7 +146,12 @@ export function createEventForm({ event = null, initialStartDate = '', onSubmit,
   form.dataset.attachment = JSON.stringify(event?.attachment || null);
   form.dataset.attachmentRemoved = 'false';
   
-  const defaultCategory = 'General';
+  const formConfig = globalThis.M_EVENTS_CONFIG || {};
+  const categoryOptions = Array.isArray(formConfig.categories) && formConfig.categories.length
+    ? formConfig.categories
+    : ['General', 'Conference', 'Workshop', 'Meeting', 'Social', 'Other'];
+  const defaultCategory = formConfig.defaultCategory || categoryOptions[0] || 'General';
+  const escapeAttr = (value) => String(value).replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c]);
   
   form.innerHTML = `
     <div class="form-grid">
@@ -204,12 +222,7 @@ export function createEventForm({ event = null, initialStartDate = '', onSubmit,
         <span>Category</span>
         <input name="category" type="text" list="event-category-options" placeholder="Default: General" data-default="${defaultCategory}" />
         <datalist id="event-category-options">
-          <option value="General"></option>
-          <option value="Conference"></option>
-          <option value="Workshop"></option>
-          <option value="Meeting"></option>
-          <option value="Social"></option>
-          <option value="Other"></option>
+          ${categoryOptions.map((option) => `<option value="${escapeAttr(option)}"></option>`).join('')}
         </datalist>
         <small>Leave blank for default (${defaultCategory})</small>
       </label>
@@ -220,6 +233,31 @@ export function createEventForm({ event = null, initialStartDate = '', onSubmit,
         <span class="form-error" data-field="registrationUrl" hidden></span>
       </label>
 
+      <label>
+        <span>Role line</span>
+        <input name="role" type="text" maxlength="160" placeholder="e.g. Hosted by PMA Consulting LLC" />
+        <small>Optional. Shown in the event details popup.</small>
+      </label>
+
+      <label>
+        <span>Last entry</span>
+        <input name="lastEntry" type="text" maxlength="40" placeholder="e.g. 9:40 PM" />
+        <small>Optional. Latest admission time; doesn't change the end time.</small>
+      </label>
+
+      <label class="full-width">
+        <span>Details</span>
+        <textarea name="details" rows="3" placeholder="One item per line (lineup, admission notes...)"></textarea>
+        <small>Optional. Each line becomes a bullet in the event popup.</small>
+      </label>
+
+      <label class="full-width">
+        <span>Public ID</span>
+        <input name="slug" type="text" maxlength="120" pattern="[a-z0-9][a-z0-9\-]*" placeholder="e.g. buddies-spa-halloween-2026" />
+        <small>Optional. Lowercase letters, numbers and hyphens. Lets a client site match this event to its own record.</small>
+        <span class="form-error" data-field="slug" hidden></span>
+      </label>
+
       <label class="full-width">
         <span>Event Poster / Attachment</span>
         <input name="attachment" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" />
@@ -227,6 +265,7 @@ export function createEventForm({ event = null, initialStartDate = '', onSubmit,
         <span class="attachment-name" data-attachment-name>${event?.attachment ? `Current file: ${event.attachment.name}` : 'No file selected'}</span>
         ${event?.attachment ? '<label class="checkbox-row"><input name="removeAttachment" type="checkbox" /> <span>Remove existing attachment</span></label>' : ''}
         <span class="form-error" data-field="attachment" hidden></span>
+        <label class="checkbox-row"><input name="calendarPoster" type="checkbox" /> <span>Use the poster image as the calendar day artwork</span></label>
       </label>
     </div>
 
@@ -346,6 +385,11 @@ export function createEventForm({ event = null, initialStartDate = '', onSubmit,
           errors.endTime = 'End time must be after start time on same day';
         }
       }
+    }
+
+    const slug = form.querySelector('input[name="slug"]').value.trim();
+    if (slug && !/^[a-z0-9][a-z0-9-]{0,119}$/.test(slug)) {
+      errors.slug = 'Use lowercase letters, numbers and hyphens only.';
     }
 
     if (registrationUrl && !registrationUrl.match(/^https?:\/\/.+/)) {

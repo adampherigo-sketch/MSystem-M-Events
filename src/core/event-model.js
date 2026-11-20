@@ -41,6 +41,33 @@ function normalizeAttachment(input) {
   return attachment;
 }
 
+export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,119}$/;
+export const MAX_DETAILS = 20;
+
+// Lowercase, hyphen-separated public id. Returns '' when nothing usable remains.
+export function normalizeSlug(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 120);
+}
+
+function normalizeDetails(value) {
+  const list = Array.isArray(value)
+    ? value
+    : typeof value === 'string'
+      ? value.split('\n')
+      : [];
+
+  return list
+    .map((item) => String(item ?? '').trim())
+    .filter(Boolean)
+    .slice(0, MAX_DETAILS);
+}
+
 function makeId() {
   if (globalThis.crypto?.randomUUID) {
     return `evt_${globalThis.crypto.randomUUID()}`;
@@ -76,6 +103,12 @@ export function normalizeEvent(input = {}) {
     registrationUrl: String(input.registrationUrl || '').trim(),
     attachment: normalizeAttachment(input.attachment),
 
+    slug: normalizeSlug(input.slug),
+    role: String(input.role || '').trim(),
+    lastEntry: String(input.lastEntry || '').trim(),
+    details: normalizeDetails(input.details),
+    calendarPoster: Boolean(input.calendarPoster),
+
     status,
 
     createdAt: input.createdAt || now,
@@ -103,6 +136,14 @@ export function validateEvent(event) {
 
   if (event.registrationUrl && !/^https?:\/\/.+/.test(event.registrationUrl)) {
     errors.push('Registration URL must start with http:// or https://.');
+  }
+
+  if (event.slug && !SLUG_PATTERN.test(event.slug)) {
+    errors.push('Public ID may only use lowercase letters, numbers and hyphens.');
+  }
+
+  if (event.lastEntry && event.lastEntry.length > 40) {
+    errors.push('Last entry must be 40 characters or fewer.');
   }
 
   if (event.attachment) {

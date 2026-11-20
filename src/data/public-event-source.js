@@ -8,7 +8,12 @@ function toPublicEvent(event) {
     allDay: event.allDay,
     location: event.location,
     category: event.category,
-    registrationUrl: event.registrationUrl
+    registrationUrl: event.registrationUrl,
+    slug: event.slug || '',
+    role: event.role || '',
+    lastEntry: event.lastEntry || '',
+    details: Array.isArray(event.details) ? event.details : [],
+    calendarPoster: Boolean(event.calendarPoster)
   };
 
   if (event.attachment) {

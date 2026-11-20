@@ -45,6 +45,11 @@ export function eventFromSupabase(row) {
     category: row.category,
     registrationUrl: row.registration_url,
     attachment: row.attachment,
+    slug: row.slug,
+    role: row.role,
+    lastEntry: row.last_entry,
+    details: row.details,
+    calendarPoster: toBoolean(row.calendar_poster),
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -71,6 +76,11 @@ export function eventToSupabase(event) {
     category: toNullable(source.category ?? null),
     registration_url: toNullable(source.registrationUrl ?? null),
     attachment: source.attachment || null,
+    slug: toNullable(source.slug ?? null),
+    role: toNullable(source.role ?? null),
+    last_entry: toNullable(source.lastEntry ?? null),
+    details: Array.isArray(source.details) ? source.details : [],
+    calendar_poster: Boolean(source.calendarPoster),
     status: source.status ?? 'draft',
     published_at: toNullable(source.publishedAt ?? null)
   };
