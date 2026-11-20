@@ -411,6 +411,16 @@ function openPanel(event = null, initialStartDate = '') {
   }
 }
 
+async function attachToNewEvent(eventId, attachmentFile) {
+  if (!attachmentUploadService) throw new Error('Attachment uploads are not configured.');
+  const attachment = await attachmentUploadService.uploadAttachment({ eventId, file: attachmentFile });
+  const attachmentResult = await updateEvent(eventId, { attachment });
+  if (!attachmentResult.ok) {
+    await attachmentUploadService.deleteAttachment(eventId, attachment.path);
+    throw new Error(attachmentResult.errors?.join(', ') || 'Unable to save the event attachment.');
+  }
+}
+
 async function handleFormSubmit(payload, eventToEdit = null) {
   if (!payload.title) {
     showToast('Event title is required', 'error');
@@ -461,12 +471,18 @@ async function handleFormSubmit(payload, eventToEdit = null) {
 
     if (createResult.ok) {
       if (attachmentFile) {
-        if (!attachmentUploadService) throw new Error('Attachment uploads are not configured.');
-        const attachment = await attachmentUploadService.uploadAttachment({ eventId: createResult.event.id, file: attachmentFile });
-        const attachmentResult = await updateEvent(createResult.event.id, { attachment });
-        if (!attachmentResult.ok) {
-          await attachmentUploadService.deleteAttachment(createResult.event.id, attachment.path);
-          throw new Error(attachmentResult.errors?.join(', ') || 'Unable to save the event attachment.');
+        // The event row already exists. If the attachment step fails we must
+        // not leave the panel open in "new event" mode: saving again would
+        // create a duplicate event. Close the panel and let the user retry
+        // the attachment by editing the event that was created.
+        try {
+          await attachToNewEvent(createResult.event.id, attachmentFile);
+        } catch (attachmentError) {
+          console.error('[M-Events] Event created but attachment failed', attachmentError);
+          showToast('Event saved, but the attachment failed. Open the event to try the attachment again.', 'error');
+          closePanel();
+          await renderAll();
+          return;
         }
       }
       showToast('Event created successfully', 'success');
