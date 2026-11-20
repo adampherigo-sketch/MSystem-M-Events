@@ -1,8 +1,19 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const serverDirectory = fileURLToPath(new URL('.', import.meta.url));
-const projectDirectory = join(serverDirectory, '..');
+// Netlify bundles functions to CommonJS, where import.meta.url is undefined.
+// Resolving it at module load crashed the function with "TypeError: Invalid URL",
+// so fall back to the working directory when it isn't available.
+function resolveProjectDirectory() {
+  try {
+    if (import.meta.url) {
+      return join(fileURLToPath(new URL('.', import.meta.url)), '..');
+    }
+  } catch {}
+  return process.cwd();
+}
+
+const projectDirectory = resolveProjectDirectory();
 
 function positiveInteger(value, fallback, name) {
   const parsed = Number(value || fallback);
