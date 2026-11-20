@@ -20,6 +20,7 @@ function start(port, tenantId, username) {
     env: { ...process.env, M_EVENTS_PORT: String(port), M_EVENTS_DATA_FILE: dataFile, M_EVENTS_ADMIN_USERNAME: username, M_EVENTS_ADMIN_PASSWORD: 'secret', M_EVENTS_ADMIN_TENANT_ID: tenantId },
     stdio: ['ignore', 'pipe', 'pipe']
   });
+  process.on('exit', () => child.kill('SIGTERM'));
   let output = '';
   child.stdout.on('data', (chunk) => { output += chunk; });
   child.stderr.on('data', (chunk) => { output += chunk; });
@@ -27,7 +28,7 @@ function start(port, tenantId, username) {
 }
 
 async function ready(base) {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  for (let attempt = 0; attempt < 250; attempt += 1) {
     try { if ((await fetch(`${base}/api/health`)).ok) return; } catch {}
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
