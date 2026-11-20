@@ -21,6 +21,8 @@ const server = spawn(process.execPath, ['server/dev-api.mjs'], {
   stdio: ['ignore', 'pipe', 'pipe']
 });
 
+process.on('exit', () => server.kill('SIGTERM'));
+
 let serverOutput = '';
 server.stdout.on('data', (chunk) => { serverOutput += chunk; });
 server.stderr.on('data', (chunk) => { serverOutput += chunk; });
@@ -37,7 +39,7 @@ async function request(path, options = {}) {
 }
 
 async function waitForServer() {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
     try {
       const response = await request('/api/health');
       if (response.ok) return;

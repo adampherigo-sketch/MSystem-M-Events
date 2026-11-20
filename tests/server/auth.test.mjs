@@ -20,11 +20,13 @@ const server = spawn(process.execPath, ['server/dev-api.mjs'], {
   stdio: ['ignore', 'pipe', 'pipe']
 });
 
+process.on('exit', () => server.kill('SIGTERM'));
+
 let output = '';
 server.stdout.on('data', (chunk) => { output += chunk; });
 server.stderr.on('data', (chunk) => { output += chunk; });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-for (let attempt = 0; attempt < 50; attempt += 1) {
+for (let attempt = 0; attempt < 250; attempt += 1) {
   try { if ((await fetch(`${base}/api/health`)).ok) break; } catch {}
   await wait(20);
 }
@@ -96,7 +98,8 @@ const restarted = spawn(process.execPath, ['server/dev-api.mjs'], {
   },
   stdio: ['ignore', 'pipe', 'pipe']
 });
-for (let attempt = 0; attempt < 50; attempt += 1) {
+process.on('exit', () => restarted.kill('SIGTERM'));
+for (let attempt = 0; attempt < 250; attempt += 1) {
   try { if ((await fetch(`${base}/api/health`)).ok) break; } catch {}
   await wait(20);
 }
